@@ -25,6 +25,7 @@ interface VisioEyesLogoProps {
   variant?: 'color' | 'mono';
   eyeStyle?: EyeStyleId;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  heightPx?: number;
   animated?: boolean;
   gaze?: { x: number; y: number } | null;
   withBadge?: boolean;
@@ -32,11 +33,11 @@ interface VisioEyesLogoProps {
 }
 
 const SIZE_MAP = {
-  xs: { w: 26, h: 15 },
-  sm: { w: 36, h: 20 },
-  md: { w: 48, h: 26 },
-  lg: { w: 72, h: 40 },
-  xl: { w: 104, h: 58 },
+  xs: { w: 34, h: 18 },
+  sm: { w: 48, h: 25 },
+  md: { w: 62, h: 32 },
+  lg: { w: 88, h: 46 },
+  xl: { w: 120, h: 62 },
 };
 
 const HUMAN_COLORS: Record<string, { outer: string; inner: string; ring: string }> = {
@@ -51,12 +52,15 @@ export const VisioEyesLogo: React.FC<VisioEyesLogoProps> = ({
   variant = 'color',
   eyeStyle = 'visio',
   size = 'sm',
+  heightPx,
   animated = true,
   gaze = null,
   withBadge = false,
   className = '',
 }) => {
-  const { w, h } = SIZE_MAP[size];
+  const base = SIZE_MAP[size];
+  const h = heightPx ?? base.h;
+  const w = heightPx ? Math.round(heightPx * (108 / 56)) : base.w;
   const uid = React.useId().replace(/:/g, '');
   const blinkCls = animated ? 'visio-eye-blink' : '';
   const hasLiveGaze = gaze !== null;
@@ -289,7 +293,7 @@ export const VisioEyesLogo: React.FC<VisioEyesLogoProps> = ({
     <svg
       width={w}
       height={h}
-      viewBox="0 0 120 70"
+      viewBox="6 7 108 56"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}

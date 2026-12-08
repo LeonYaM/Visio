@@ -434,7 +434,7 @@ export const NotchView: React.FC = () => {
             <VisioEyesLogo
               variant={logoVariant}
               eyeStyle={eyeStyle}
-              size="sm"
+              heightPx={Math.max(24, Math.round(compactH - 4))}
               animated
               gaze={eyeGaze}
             />
@@ -520,11 +520,11 @@ export const NotchView: React.FC = () => {
                 className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-1.5 shadow-lg"
               >
                 {/* Mini ojos a la izquierda del dock */}
-                <div className="mr-1 flex items-center pl-1 pr-1.5 opacity-90">
+                <div className="mr-1 flex items-center pl-1 pr-1.5 opacity-95">
                   <VisioEyesLogo
                     variant={logoVariant}
                     eyeStyle={eyeStyle}
-                    size="xs"
+                    heightPx={22}
                     animated
                     gaze={eyeGaze}
                   />
