@@ -228,6 +228,7 @@ export interface VisioAPI {
   onClipboardUpdated: (cb: (items: ClipboardItem[]) => void) => () => void;
   onBannerEvent: (cb: (banner: EphemeralBanner) => void) => () => void;
   onForceNotchState: (cb: (state: NotchState | 'toggle') => void) => () => void;
+  onEyeGaze: (cb: (gaze: { x: number; y: number }) => void) => () => void;
 }
 
 declare global {

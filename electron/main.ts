@@ -68,7 +68,10 @@ let systemTimer: NodeJS.Timeout | null = null;
 let notifTimer: NodeJS.Timeout | null = null;
 let fullscreenTimer: NodeJS.Timeout | null = null;
 let topEdgeTimer: NodeJS.Timeout | null = null;
+let eyeGazeTimer: NodeJS.Timeout | null = null;
 let peekLeaveTimer: NodeJS.Timeout | null = null;
+let lastCursorX = -9999;
+let lastCursorY = -9999;
 let hiddenByFullscreen = false;
 let maximizedActive = false;
 let hiddenBehindMaximized = false;
@@ -780,6 +783,29 @@ function startPollingLoops(): void {
     }
   };
   topEdgeTimer = setInterval(pollTopEdgePeek, 100);
+
+  // Smooth global eye-tracking gaze stream (~22 fps, only emits when cursor moves & VISIO is visible)
+  const pollEyeGaze = () => {
+    if (!notchWindow || notchWindow.isDestroyed() || !notchWindow.isVisible()) return;
+    const cursor = screen.getCursorScreenPoint();
+    if (Math.abs(cursor.x - lastCursorX) < 3 && Math.abs(cursor.y - lastCursorY) < 3) {
+      return;
+    }
+    lastCursorX = cursor.x;
+    lastCursorY = cursor.y;
+
+    const bounds = notchWindow.getBounds();
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + 24;
+    const gx = Math.tanh((cursor.x - centerX) / 420);
+    const gy = Math.tanh((cursor.y - centerY) / 300);
+
+    notchWindow.webContents.send('event:eye-gaze', {
+      x: Math.round(gx * 100) / 100,
+      y: Math.round(gy * 100) / 100,
+    });
+  };
+  eyeGazeTimer = setInterval(pollEyeGaze, 45);
 }
 
 function restartSystemTimer(): void {
@@ -1031,6 +1057,7 @@ if (!gotLock) {
     if (notifTimer) clearInterval(notifTimer);
     if (fullscreenTimer) clearInterval(fullscreenTimer);
     if (topEdgeTimer) clearInterval(topEdgeTimer);
+    if (eyeGazeTimer) clearInterval(eyeGazeTimer);
     if (peekLeaveTimer) clearTimeout(peekLeaveTimer);
     clipboardManager?.stop();
     bridge?.stop();

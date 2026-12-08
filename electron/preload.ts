@@ -60,6 +60,7 @@ export interface VisioAPI {
   onClipboardUpdated: (cb: (items: ClipboardItem[]) => void) => () => void;
   onBannerEvent: (cb: (banner: EphemeralBanner) => void) => () => void;
   onForceNotchState: (cb: (state: NotchState | 'toggle') => void) => () => void;
+  onEyeGaze: (cb: (gaze: { x: number; y: number }) => void) => () => void;
 }
 
 function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
@@ -109,6 +110,7 @@ const api: VisioAPI = {
   onClipboardUpdated: (cb) => subscribe('event:clipboard', cb),
   onBannerEvent: (cb) => subscribe('event:banner', cb),
   onForceNotchState: (cb) => subscribe('event:notch-state', cb),
+  onEyeGaze: (cb) => subscribe('event:eye-gaze', cb),
 };
 
 contextBridge.exposeInMainWorld('visioAPI', api);

@@ -76,6 +76,8 @@ export const NotchView: React.FC = () => {
   const [notifAccess, setNotifAccess] = useState<string>('Unspecified');
   const [clipboardItems, setClipboardItems] = useState<ClipboardItem[]>([]);
   const [banner, setBanner] = useState<EphemeralBanner | null>(null);
+  const [eyeGaze, setEyeGaze] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [notifPulse, setNotifPulse] = useState<'none' | 'normal' | 'important'>('none');
   const [clock, setClock] = useState(() =>
     new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
   );
@@ -84,6 +86,7 @@ export const NotchView: React.FC = () => {
   const hoverOpenTimerRef = useRef<number | null>(null);
   const hoverCloseTimerRef = useRef<number | null>(null);
   const bannerTimerRef = useRef<number | null>(null);
+  const notifPulseTimerRef = useRef<number | null>(null);
 
   const loadWeather = useCallback(async (force = false) => {
     setWeatherLoading(true);
@@ -146,11 +149,21 @@ export const NotchView: React.FC = () => {
       window.visioAPI.onBannerEvent((b) => {
         setBanner(b);
         setNotchState((cur) => (cur === 'panel' ? 'panel' : 'expanded'));
+        if (b.kind === 'notification') {
+          setNotifPulse(b.priority === 'important' ? 'important' : 'normal');
+          if (notifPulseTimerRef.current) window.clearTimeout(notifPulseTimerRef.current);
+          notifPulseTimerRef.current = window.setTimeout(() => {
+            setNotifPulse('none');
+          }, Math.max(2600, b.durationMs));
+        }
         if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
         bannerTimerRef.current = window.setTimeout(() => {
           setBanner(null);
           setNotchState((cur) => (cur === 'panel' ? 'panel' : 'compact'));
         }, b.durationMs);
+      }),
+      window.visioAPI.onEyeGaze((g) => {
+        setEyeGaze(g);
       }),
       window.visioAPI.onForceNotchState((target) => {
         setBanner(null);
@@ -185,6 +198,7 @@ export const NotchView: React.FC = () => {
       if (hoverOpenTimerRef.current) window.clearTimeout(hoverOpenTimerRef.current);
       if (hoverCloseTimerRef.current) window.clearTimeout(hoverCloseTimerRef.current);
       if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+      if (notifPulseTimerRef.current) window.clearTimeout(notifPulseTimerRef.current);
     };
   }, [loadWeather]);
 
@@ -329,8 +343,15 @@ export const NotchView: React.FC = () => {
 
   const visibleDockButtons = allDockButtons.filter((b) => dockConfig[b.id]);
 
+  const pulseClass =
+    notifPulse === 'important'
+      ? 'visio-notif-pulse-important'
+      : notifPulse === 'normal'
+        ? 'visio-notif-pulse'
+        : '';
+
   return (
-    <div className="pointer-events-none flex h-full w-full items-start justify-center bg-transparent pt-1">
+    <div className="pointer-events-none flex h-full w-full items-start justify-center bg-transparent pt-2">
       <div
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
@@ -342,21 +363,40 @@ export const NotchView: React.FC = () => {
           backgroundColor: hexToRgba(theme.layerColor, opacity),
           color: theme.textColor,
           borderColor:
-            banner?.priority === 'important'
-              ? theme.accentColor
-              : 'rgba(255, 255, 255, 0.13)',
+            notifPulse !== 'none'
+              ? undefined
+              : banner?.priority === 'important'
+                ? theme.accentColor
+                : 'rgba(255, 255, 255, 0.13)',
         }}
-        className={`visio-spring pointer-events-auto relative overflow-hidden border shadow-[0_20px_56px_rgba(0,0,0,0.72)] backdrop-blur-2xl ${
+        className={`visio-spring pointer-events-auto relative overflow-hidden border shadow-[0_20px_56px_rgba(0,0,0,0.72)] backdrop-blur-2xl ${pulseClass} ${
           notchState !== 'panel' ? 'cursor-pointer' : ''
         }`}
       >
-        {/* Subtle top optical hairline */}
+        {/* Top optical hairline — turns into vibrant prismatic color sweep when notification loads */}
         <div
-          className="pointer-events-none absolute inset-x-10 top-0 h-[1px]"
-          style={{
-            background: `linear-gradient(to right, transparent, ${theme.accentColor}88, transparent)`,
-          }}
+          className={`pointer-events-none absolute inset-x-0 top-0 ${
+            notifPulse !== 'none' ? 'h-[2.5px] visio-notif-prism-bar' : 'inset-x-10 h-[1px]'
+          }`}
+          style={
+            notifPulse === 'none'
+              ? {
+                  background: `linear-gradient(to right, transparent, ${theme.accentColor}88, transparent)`,
+                }
+              : undefined
+          }
         />
+
+        {/* Piercing inner radial flash overlay during notification pulse */}
+        {notifPulse !== 'none' && (
+          <div
+            className="pointer-events-none absolute inset-0 opacity-25 mix-blend-screen"
+            style={{
+              background:
+                'radial-gradient(circle at 18% 50%, #438AFF 0%, #35D6C5 30%, #A855F7 65%, #EC4899 100%)',
+            }}
+          />
+        )}
 
         {/* ESTADO 1: COMPACTO */}
         {notchState === 'compact' && (
@@ -391,7 +431,13 @@ export const NotchView: React.FC = () => {
               )}
             </div>
 
-            <VisioEyesLogo variant={logoVariant} eyeStyle={eyeStyle} size="sm" animated />
+            <VisioEyesLogo
+              variant={logoVariant}
+              eyeStyle={eyeStyle}
+              size="sm"
+              animated
+              gaze={eyeGaze}
+            />
 
             <div className="flex w-8 items-center justify-end">
               {media.hasSession && media.isPlaying ? (
@@ -405,9 +451,11 @@ export const NotchView: React.FC = () => {
 
         {/* ESTADO 2: BANNER EFÍMERO AUTOMÁTICO */}
         {notchState === 'expanded' && banner && (
-          <div className="flex h-full w-full items-center gap-3 px-4 visio-fade-up">
+          <div className="relative flex h-full w-full items-center gap-3 px-4 visio-fade-up">
             <div
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border"
+              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border ${
+                banner.kind === 'notification' ? 'visio-notif-icon-beat' : ''
+              }`}
               style={{
                 backgroundColor: `${theme.accentColor}22`,
                 borderColor: `${theme.accentColor}66`,
@@ -473,7 +521,13 @@ export const NotchView: React.FC = () => {
               >
                 {/* Mini ojos a la izquierda del dock */}
                 <div className="mr-1 flex items-center pl-1 pr-1.5 opacity-90">
-                  <VisioEyesLogo variant={logoVariant} eyeStyle={eyeStyle} size="xs" animated />
+                  <VisioEyesLogo
+                    variant={logoVariant}
+                    eyeStyle={eyeStyle}
+                    size="xs"
+                    animated
+                    gaze={eyeGaze}
+                  />
                 </div>
 
                 {visibleDockButtons.map((btn) => {
