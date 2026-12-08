@@ -178,4 +178,14 @@ export class WindowsBridge {
     const res = await this.request<{ ok: boolean }>('configure_overlay', { hwnd }, 2500);
     return Boolean(res?.ok);
   }
+
+  public async toggleWifi(): Promise<boolean> {
+    const res = await this.request<{ ok: boolean }>('toggle_wifi', {}, 3000);
+    return Boolean(res?.ok);
+  }
+
+  public async toggleBluetooth(): Promise<boolean> {
+    const res = await this.request<{ ok: boolean }>('toggle_bluetooth', {}, 3000);
+    return Boolean(res?.ok);
+  }
 }

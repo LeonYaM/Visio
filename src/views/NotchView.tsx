@@ -338,8 +338,8 @@ export const NotchView: React.FC = () => {
   const panelHeight =
     activeTab === 'home'
       ? settings && !settings.system.startupPromptAnswered
-        ? 304
-        : 252
+        ? 368
+        : 320
       : 356;
 
   const currentWidth =
@@ -510,6 +510,7 @@ export const NotchView: React.FC = () => {
               {activeTab === 'home' && (
                 <HomeModule
                   system={system}
+                  media={media}
                   settings={settings}
                   weather={weather}
                   weatherLoading={weatherLoading}

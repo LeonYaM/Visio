@@ -147,6 +147,10 @@ export interface SystemInfo {
     downloadKbps: number;
     uploadKbps: number;
   };
+  bluetooth?: {
+    available: boolean;
+    enabled: boolean;
+  };
 }
 
 export interface VisioNotification {
@@ -193,6 +197,10 @@ export interface VisioAPI {
   closeSettings: () => void;
   openExternal: (url: string) => void;
   openBatterySettings: () => void;
+  openWifiSettings: () => void;
+  openBluetoothSettings: () => void;
+  toggleWifi: () => Promise<boolean>;
+  toggleBluetooth: () => Promise<boolean>;
   quitApp: () => void;
 
   setStartupPermission: (enabled: boolean) => Promise<VisioSettings>;

@@ -18,6 +18,10 @@ export interface VisioAPI {
   closeSettings: () => void;
   openExternal: (url: string) => void;
   openBatterySettings: () => void;
+  openWifiSettings: () => void;
+  openBluetoothSettings: () => void;
+  toggleWifi: () => Promise<boolean>;
+  toggleBluetooth: () => Promise<boolean>;
   quitApp: () => void;
 
   // Startup & Weather
@@ -75,6 +79,10 @@ const api: VisioAPI = {
   closeSettings: () => ipcRenderer.send('app:close-settings'),
   openExternal: (url) => ipcRenderer.send('app:open-external', url),
   openBatterySettings: () => ipcRenderer.send('app:open-battery-settings'),
+  openWifiSettings: () => ipcRenderer.send('app:open-wifi-settings'),
+  openBluetoothSettings: () => ipcRenderer.send('app:open-bluetooth-settings'),
+  toggleWifi: () => ipcRenderer.invoke('connectivity:toggle-wifi'),
+  toggleBluetooth: () => ipcRenderer.invoke('connectivity:toggle-bluetooth'),
   quitApp: () => ipcRenderer.send('app:quit'),
 
   setStartupPermission: (enabled) => ipcRenderer.invoke('system:set-startup', enabled),

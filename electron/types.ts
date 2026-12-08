@@ -147,6 +147,10 @@ export interface SystemInfo {
     downloadKbps: number;
     uploadKbps: number;
   };
+  bluetooth?: {
+    available: boolean;
+    enabled: boolean;
+  };
 }
 
 export interface VisioNotification {

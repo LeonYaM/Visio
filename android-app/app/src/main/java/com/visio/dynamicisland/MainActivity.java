@@ -4,6 +4,8 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.UiModeManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -220,6 +222,21 @@ public class MainActivity extends Activity {
                 net.put("uploadKbps", 0);
                 root.put("network", net);
 
+                boolean btAvail = false;
+                boolean btEnabled = false;
+                try {
+                    BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
+                    BluetoothAdapter adapter = bm != null ? bm.getAdapter() : BluetoothAdapter.getDefaultAdapter();
+                    if (adapter != null) {
+                        btAvail = true;
+                        btEnabled = adapter.isEnabled();
+                    }
+                } catch (Exception ignored) { }
+                JSONObject bt = new JSONObject();
+                bt.put("available", btAvail);
+                bt.put("enabled", btEnabled);
+                root.put("bluetooth", bt);
+
                 return root.toString();
             } catch (Exception e) {
                 return "";
@@ -281,6 +298,35 @@ public class MainActivity extends Activity {
                     ctx.startActivity(fallback);
                 } catch (Exception ignored) { }
             }
+        }
+
+        @JavascriptInterface
+        public void openWifiSettings() {
+            try {
+                Intent intent;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    intent = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+                } else {
+                    intent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                }
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            } catch (Exception e) {
+                try {
+                    Intent fallback = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(fallback);
+                } catch (Exception ignored) { }
+            }
+        }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            try {
+                Intent intent = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            } catch (Exception ignored) { }
         }
 
         @JavascriptInterface

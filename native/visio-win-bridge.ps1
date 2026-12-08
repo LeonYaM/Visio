@@ -396,6 +396,9 @@ $null = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,
 $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType=WindowsRuntime]
 $null = [Windows.UI.Notifications.Management.UserNotificationListener, Windows.UI.Notifications.Management, ContentType=WindowsRuntime]
 $null = [Windows.UI.Notifications.NotificationKinds, Windows.UI.Notifications, ContentType=WindowsRuntime]
+$null = [Windows.Devices.Radios.Radio, Windows.Devices.Radios, ContentType=WindowsRuntime]
+$null = [Windows.Devices.Radios.RadioKind, Windows.Devices.Radios, ContentType=WindowsRuntime]
+$null = [Windows.Devices.Radios.RadioState, Windows.Devices.Radios, ContentType=WindowsRuntime]
 
 # Persistent state for efficient polling
 $script:MediaManager = $null
@@ -414,6 +417,8 @@ $script:LastNetBytesSent = 0L
 $script:LastNetTime = [DateTime]::UtcNow
 $script:CachedWifi = @{ connected = $false; ssid = ""; signal = 0; type = "Desconectado" }
 $script:LastWifiCheck = [DateTime]::MinValue
+$script:CachedBluetooth = @{ available = $false; enabled = $false }
+$script:LastBtCheck = [DateTime]::MinValue
 $script:SeenNotifIds = New-Object 'System.Collections.Generic.HashSet[uint32]'
 $script:NotifInitialized = $false
 $script:NotifAccessStatus = "Unspecified"
@@ -650,6 +655,57 @@ function Update-WifiStatus {
     return $script:CachedWifi
 }
 
+function Get-BluetoothStatus([bool]$force = $false) {
+    $now = [DateTime]::UtcNow
+    if (-not $force -and ($now - $script:LastBtCheck).TotalSeconds -lt 10) {
+        return $script:CachedBluetooth
+    }
+    $script:LastBtCheck = $now
+    $avail = $false
+    $enabled = $false
+    try {
+        $radiosOp = [Windows.Devices.Radios.Radio]::GetRadiosAsync()
+        $radios = Await-WinRT $radiosOp ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+        if ($null -ne $radios) {
+            foreach ($r in $radios) {
+                if ($r.Kind -eq [Windows.Devices.Radios.RadioKind]::Bluetooth) {
+                    $avail = $true
+                    $enabled = ($r.State -eq [Windows.Devices.Radios.RadioState]::On)
+                    break
+                }
+            }
+        }
+    } catch { }
+    $script:CachedBluetooth = @{ available = $avail; enabled = $enabled }
+    return $script:CachedBluetooth
+}
+
+function Toggle-RadioKind([string]$kindName) {
+    try {
+        $reqOp = [Windows.Devices.Radios.Radio]::RequestAccessAsync()
+        $null = Await-WinRT $reqOp ([Windows.Devices.Radios.RadioAccessStatus])
+        $radiosOp = [Windows.Devices.Radios.Radio]::GetRadiosAsync()
+        $radios = Await-WinRT $radiosOp ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
+        if ($null -eq $radios) { return @{ ok = $false } }
+        $targetKind = if ($kindName -eq "wifi") { [Windows.Devices.Radios.RadioKind]::WiFi } else { [Windows.Devices.Radios.RadioKind]::Bluetooth }
+        foreach ($r in $radios) {
+            if ($r.Kind -eq $targetKind) {
+                $nextState = if ($r.State -eq [Windows.Devices.Radios.RadioState]::On) {
+                    [Windows.Devices.Radios.RadioState]::Off
+                } else {
+                    [Windows.Devices.Radios.RadioState]::On
+                }
+                $setOp = $r.SetStateAsync($nextState)
+                $res = Await-WinRT $setOp ([Windows.Devices.Radios.RadioAccessStatus])
+                $script:LastWifiCheck = [DateTime]::MinValue
+                $script:LastBtCheck = [DateTime]::MinValue
+                return @{ ok = ($res -eq [Windows.Devices.Radios.RadioAccessStatus]::Allowed); enabled = ($nextState -eq [Windows.Devices.Radios.RadioState]::On) }
+            }
+        }
+    } catch { }
+    return @{ ok = $false }
+}
+
 function Get-SystemInfo {
     # CPU
     $cpuPct = 0
@@ -775,6 +831,7 @@ function Get-SystemInfo {
             downloadKbps = $downKbps
             uploadKbps = $upKbps
         }
+        bluetooth = (Get-BluetoothStatus)
     }
 }
 
@@ -886,6 +943,12 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             "configure_overlay" {
                 $ok = [VisioNative.WinApi]::ConfigureOverlayWindow([long]$req.hwnd)
                 $payload = @{ ok = $ok }
+            }
+            "toggle_wifi" {
+                $payload = Toggle-RadioKind "wifi"
+            }
+            "toggle_bluetooth" {
+                $payload = Toggle-RadioKind "bluetooth"
             }
             "ping" { $payload = @{ pong = $true } }
             default { $payload = @{ error = "unknown_cmd" } }

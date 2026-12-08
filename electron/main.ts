@@ -893,6 +893,36 @@ function registerIpcHandlers(): void {
       void shell.openExternal('ms-settings:powersleep');
     });
   });
+  ipcMain.on('app:open-wifi-settings', () => {
+    void shell.openExternal('ms-settings:network-wifi');
+  });
+  ipcMain.on('app:open-bluetooth-settings', () => {
+    void shell.openExternal('ms-settings:bluetooth');
+  });
+  ipcMain.handle('connectivity:toggle-wifi', async () => {
+    const ok = await bridge.toggleWifi();
+    const info = await bridge.getSystemInfo();
+    if (info) {
+      currentSystem = info;
+      broadcast('event:system', info);
+    }
+    if (!ok) {
+      void shell.openExternal('ms-settings:network-wifi');
+    }
+    return ok;
+  });
+  ipcMain.handle('connectivity:toggle-bluetooth', async () => {
+    const ok = await bridge.toggleBluetooth();
+    const info = await bridge.getSystemInfo();
+    if (info) {
+      currentSystem = info;
+      broadcast('event:system', info);
+    }
+    if (!ok) {
+      void shell.openExternal('ms-settings:bluetooth');
+    }
+    return ok;
+  });
   ipcMain.on('app:quit', () => app.quit());
 
   ipcMain.handle('system:set-startup', (_event, enabled: boolean) => {

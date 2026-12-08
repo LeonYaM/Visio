@@ -319,9 +319,10 @@ export const MobileTvView: React.FC = () => {
             }`}
           >
             {activeTab === 'home' && (
-              <div className={isPhone ? '[&_.grid-cols-3]:grid-cols-1' : ''}>
+              <div className={isPhone ? '[&_.grid-cols-3]:grid-cols-1 [&_.grid-cols-12]:grid-cols-1 [&_.col-span-4]:col-span-1' : ''}>
                 <HomeModule
                   system={system}
+                  media={media}
                   settings={settings}
                   weather={weather}
                   weatherLoading={weatherLoading}

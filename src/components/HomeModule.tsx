@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import {
   Battery,
   BatteryCharging,
+  Bluetooth,
+  BluetoothOff,
+  ChevronRight,
   Clock,
   Cloud,
   CloudLightning,
@@ -14,12 +17,17 @@ import {
   RefreshCw,
   Settings2,
   Sun,
+  Volume2,
+  VolumeX,
+  Wifi,
+  WifiOff,
   Wind,
 } from 'lucide-react';
-import { SystemInfo, VisioSettings, WeatherInfo } from '../types';
+import { MediaState, SystemInfo, VisioSettings, WeatherInfo } from '../types';
 
 interface HomeModuleProps {
   system: SystemInfo | null;
+  media: MediaState | null;
   settings: VisioSettings;
   weather: WeatherInfo | null;
   weatherLoading: boolean;
@@ -45,6 +53,7 @@ function WeatherGlyph({ code, isDay, accent }: { code: number; isDay: boolean; a
 
 export const HomeModule: React.FC<HomeModuleProps> = ({
   system,
+  media,
   settings,
   weather,
   weatherLoading,
@@ -52,7 +61,16 @@ export const HomeModule: React.FC<HomeModuleProps> = ({
   onGrantLocation,
 }) => {
   const [now, setNow] = useState(() => new Date());
+  const [localVol, setLocalVol] = useState(media?.volume ?? 50);
+  const [togglingWifi, setTogglingWifi] = useState(false);
+  const [togglingBt, setTogglingBt] = useState(false);
   const theme = settings.personalization.theme;
+
+  useEffect(() => {
+    if (typeof media?.volume === 'number') {
+      setLocalVol(media.volume);
+    }
+  }, [media?.volume]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
@@ -252,11 +270,159 @@ export const HomeModule: React.FC<HomeModuleProps> = ({
           <button
             onClick={() => window.visioAPI.openBatterySettings()}
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/8 px-2 py-1.5 text-[10.5px] font-medium transition hover:bg-white/15"
-            title="Abrir configuración de energía y batería de Windows"
+            title="Abrir configuración de energía y batería"
           >
             <Settings2 className="h-3 w-3" style={{ color: theme.accentColor }} />
             <span>Configurar</span>
           </button>
+        </div>
+      </div>
+
+      {/* 4. CONTROLES INTERACTIVOS: WI-FI, BLUETOOTH Y VOLUMEN DEL SISTEMA */}
+      <div className="grid grid-cols-12 gap-2">
+        {/* Wi-Fi */}
+        <div
+          style={cardStyle}
+          className="col-span-4 flex items-center justify-between gap-1.5 rounded-2xl border border-white/10 px-2.5 py-2"
+        >
+          <button
+            type="button"
+            disabled={togglingWifi}
+            onClick={async () => {
+              setTogglingWifi(true);
+              try {
+                await window.visioAPI.toggleWifi();
+              } finally {
+                setTogglingWifi(false);
+              }
+            }}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left transition hover:opacity-100 disabled:opacity-60"
+            title="Activar / desactivar Wi-Fi"
+          >
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition"
+              style={{
+                backgroundColor: system?.network.connected
+                  ? `${theme.accentColor}28`
+                  : 'rgba(255,255,255,0.08)',
+                color: system?.network.connected ? theme.accentColor : 'inherit',
+              }}
+            >
+              {system?.network.connected ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 opacity-60" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold leading-tight">
+                {system?.network.type === 'Ethernet' ? 'Ethernet' : 'Wi-Fi'}
+              </p>
+              <p className="truncate text-[9.5px] opacity-55">
+                {system?.network.connected
+                  ? system.network.ssid || 'Conectado'
+                  : 'Desconectado'}
+              </p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.visioAPI.openWifiSettings()}
+            className="rounded-lg p-1 opacity-55 transition hover:bg-white/10 hover:opacity-100"
+            title="Abrir redes Wi-Fi"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Bluetooth */}
+        <div
+          style={cardStyle}
+          className="col-span-4 flex items-center justify-between gap-1.5 rounded-2xl border border-white/10 px-2.5 py-2"
+        >
+          <button
+            type="button"
+            disabled={togglingBt}
+            onClick={async () => {
+              setTogglingBt(true);
+              try {
+                await window.visioAPI.toggleBluetooth();
+              } finally {
+                setTogglingBt(false);
+              }
+            }}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left transition hover:opacity-100 disabled:opacity-60"
+            title="Activar / desactivar Bluetooth"
+          >
+            <span
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition"
+              style={{
+                backgroundColor: system?.bluetooth?.enabled
+                  ? `${theme.accentColor}28`
+                  : 'rgba(255,255,255,0.08)',
+                color: system?.bluetooth?.enabled ? theme.accentColor : 'inherit',
+              }}
+            >
+              {system?.bluetooth?.enabled ? (
+                <Bluetooth className="h-3.5 w-3.5" />
+              ) : (
+                <BluetoothOff className="h-3.5 w-3.5 opacity-60" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold leading-tight">Bluetooth</p>
+              <p className="truncate text-[9.5px] opacity-55">
+                {system?.bluetooth?.enabled ? 'Activado' : 'Desactivado'}
+              </p>
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.visioAPI.openBluetoothSettings()}
+            className="rounded-lg p-1 opacity-55 transition hover:bg-white/10 hover:opacity-100"
+            title="Abrir dispositivos Bluetooth"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        {/* Volumen del sistema */}
+        <div
+          style={cardStyle}
+          className="col-span-4 flex items-center gap-2 rounded-2xl border border-white/10 px-2.5 py-2"
+        >
+          <button
+            type="button"
+            onClick={() => void window.visioAPI.mediaAction('toggle_mute')}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/8 transition hover:bg-white/15"
+            title={media?.isMuted ? 'Activar sonido' : 'Silenciar volumen'}
+          >
+            {media?.isMuted || localVol === 0 ? (
+              <VolumeX className="h-3.5 w-3.5 text-rose-400" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+            )}
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex items-center justify-between text-[9.5px]">
+              <span className="font-semibold opacity-75">Volumen</span>
+              <span className="font-semibold tabular-nums opacity-65">
+                {media?.isMuted ? '0%' : `${localVol}%`}
+              </span>
+            </div>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={media?.isMuted ? 0 : localVol}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setLocalVol(v);
+                void window.visioAPI.mediaAction('set_volume', v);
+              }}
+              className="visio-range w-full"
+            />
+          </div>
         </div>
       </div>
     </div>

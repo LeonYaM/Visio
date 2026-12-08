@@ -27,6 +27,8 @@ interface NativeAndroidBridge {
   getVolumePercent?: () => number;
   mediaAction?: (action: string, value: number) => boolean;
   openBatterySettings?: () => void;
+  openWifiSettings?: () => void;
+  openBluetoothSettings?: () => void;
   openExternal?: (url: string) => void;
   getClipboardText?: () => string;
   copyText?: (text: string) => boolean;
@@ -384,6 +386,20 @@ export function installAndroidVisioAPI(): void {
     },
     openBatterySettings: () => {
       window.VisioAndroid?.openBatterySettings?.();
+    },
+    openWifiSettings: () => {
+      window.VisioAndroid?.openWifiSettings?.();
+    },
+    openBluetoothSettings: () => {
+      window.VisioAndroid?.openBluetoothSettings?.();
+    },
+    toggleWifi: async () => {
+      window.VisioAndroid?.openWifiSettings?.();
+      return true;
+    },
+    toggleBluetooth: async () => {
+      window.VisioAndroid?.openBluetoothSettings?.();
+      return true;
     },
     quitApp: () => {},
 
