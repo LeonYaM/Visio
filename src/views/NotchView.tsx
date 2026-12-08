@@ -88,6 +88,21 @@ export const NotchView: React.FC = () => {
   const bannerTimerRef = useRef<number | null>(null);
   const notifPulseTimerRef = useRef<number | null>(null);
 
+  const stopNotificationPulse = useCallback(() => {
+    setNotifPulse('none');
+    if (notifPulseTimerRef.current) {
+      window.clearTimeout(notifPulseTimerRef.current);
+      notifPulseTimerRef.current = null;
+    }
+  }, []);
+
+  // Automatically end the piercing notification animation as soon as the Notch opens
+  useEffect(() => {
+    if (notchState === 'panel') {
+      stopNotificationPulse();
+    }
+  }, [notchState, stopNotificationPulse]);
+
   const loadWeather = useCallback(async (force = false) => {
     setWeatherLoading(true);
     try {
@@ -149,14 +164,19 @@ export const NotchView: React.FC = () => {
       window.visioAPI.onClipboardUpdated(setClipboardItems),
       window.visioAPI.onBannerEvent((b) => {
         setBanner(b);
-        setNotchState((cur) => (cur === 'panel' ? 'panel' : 'expanded'));
-        if (b.kind === 'notification') {
-          setNotifPulse(b.priority === 'important' ? 'important' : 'normal');
-          if (notifPulseTimerRef.current) window.clearTimeout(notifPulseTimerRef.current);
-          notifPulseTimerRef.current = window.setTimeout(() => {
-            setNotifPulse('none');
-          }, Math.max(2600, b.durationMs));
-        }
+        setNotchState((cur) => {
+          if (cur === 'panel') {
+            return 'panel';
+          }
+          if (b.kind === 'notification') {
+            setNotifPulse(b.priority === 'important' ? 'important' : 'normal');
+            if (notifPulseTimerRef.current) window.clearTimeout(notifPulseTimerRef.current);
+            notifPulseTimerRef.current = window.setTimeout(() => {
+              setNotifPulse('none');
+            }, Math.max(2600, b.durationMs));
+          }
+          return 'expanded';
+        });
         if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
         bannerTimerRef.current = window.setTimeout(() => {
           setBanner(null);
