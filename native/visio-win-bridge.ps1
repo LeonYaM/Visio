@@ -101,6 +101,9 @@ namespace VisioNative {
         [DllImport("user32.dll")]
         private static extern bool IsIconic(IntPtr hWnd);
 
+        [DllImport("user32.dll")]
+        private static extern bool IsZoomed(IntPtr hWnd);
+
         [StructLayout(LayoutKind.Sequential)]
         public struct RECT {
             public int Left;
@@ -129,9 +132,10 @@ namespace VisioNative {
         [DllImport("shell32.dll")]
         private static extern int SHQueryUserNotificationState(out int pquns);
 
-        public static bool IsFullscreenAppActive(out string procName, out string reason) {
+        public static bool IsFullscreenAppActive(out string procName, out string reason, out bool isMaximized) {
             procName = "";
             reason = "";
+            isMaximized = false;
             try {
                 // 1. Check Windows Shell notification state (Direct3D exclusive fullscreen games & presentation mode)
                 // Note: Intentionally exclude QUNS_BUSY (2) because Windows Focus Assist / Do Not Disturb triggers it on normal desktop.
@@ -145,7 +149,7 @@ namespace VisioNative {
                     }
                 }
 
-                // 2. Check foreground window bounds against its monitor (catches borderless games & web/app fullscreen videos)
+                // 2. Check foreground window bounds against its monitor (catches borderless games, fullscreen videos, and maximized windows)
                 IntPtr hwnd = GetForegroundWindow();
                 if (hwnd == IntPtr.Zero || !IsWindowVisible(hwnd) || IsIconic(hwnd)) {
                     return false;
@@ -191,6 +195,18 @@ namespace VisioNative {
                 if (coversMonitor) {
                     reason = "borderless_or_video";
                     return true;
+                }
+
+                // Check if the foreground window is maximized (or snapped full-width at the top of the work area)
+                bool zoomed = IsZoomed(hwnd);
+                bool fillsWorkArea =
+                    winRect.Top <= mi.rcWork.Top + 6 &&
+                    (winRect.Right - winRect.Left) >= (mi.rcWork.Right - mi.rcWork.Left) - 24 &&
+                    (winRect.Bottom - winRect.Top) >= (mi.rcWork.Bottom - mi.rcWork.Top) - 24;
+
+                if (zoomed || fillsWorkArea) {
+                    isMaximized = true;
+                    reason = "maximized_window";
                 }
                 return false;
             } catch {
@@ -811,9 +827,11 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             "fullscreen_state" {
                 $fsProc = ""
                 $fsReason = ""
-                $isFs = [VisioNative.WinApi]::IsFullscreenAppActive([ref]$fsProc, [ref]$fsReason)
+                $isMax = $false
+                $isFs = [VisioNative.WinApi]::IsFullscreenAppActive([ref]$fsProc, [ref]$fsReason, [ref]$isMax)
                 $payload = [ordered]@{
                     isFullscreen = $isFs
+                    isMaximized = $isMax
                     processName = $fsProc
                     reason = $fsReason
                 }

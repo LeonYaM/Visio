@@ -74,6 +74,7 @@ export interface VisioSettings {
     shortcut: string;
     showSplash: boolean;
     hideInFullscreen: boolean;
+    hideBehindMaximized: boolean;
   };
   notifications: {
     enabled: boolean;

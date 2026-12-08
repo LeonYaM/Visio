@@ -67,7 +67,13 @@ let mediaTimer: NodeJS.Timeout | null = null;
 let systemTimer: NodeJS.Timeout | null = null;
 let notifTimer: NodeJS.Timeout | null = null;
 let fullscreenTimer: NodeJS.Timeout | null = null;
+let topEdgeTimer: NodeJS.Timeout | null = null;
+let peekLeaveTimer: NodeJS.Timeout | null = null;
 let hiddenByFullscreen = false;
+let maximizedActive = false;
+let hiddenBehindMaximized = false;
+let peekingFromTopEdge = false;
+let notchHoverActive = false;
 
 let lastTrackSignature = '';
 let lastBatteryCharging: boolean | null = null;
@@ -118,6 +124,13 @@ function broadcast(channel: string, payload: unknown): void {
 
 function sendBanner(banner: Omit<EphemeralBanner, 'id'>): void {
   if (!notchWindow || notchWindow.isDestroyed() || hiddenByFullscreen) return;
+  // If tucked behind a maximized window, briefly surface VISIO for the banner unless user disabled auto-expand
+  if (hiddenBehindMaximized) {
+    peekingFromTopEdge = true;
+    hiddenBehindMaximized = false;
+    notchWindow.setAlwaysOnTop(true, 'screen-saver');
+    notchWindow.showInactive();
+  }
   notchWindow.webContents.send('event:banner', {
     id: crypto.randomUUID(),
     ...banner,
@@ -410,6 +423,30 @@ function rebuildTrayMenu(): void {
         });
         if (!nextVal && hiddenByFullscreen && notchWindow && !notchWindow.isDestroyed()) {
           hiddenByFullscreen = false;
+          notchWindow.setAlwaysOnTop(true, 'screen-saver');
+          notchWindow.showInactive();
+        }
+        broadcast('event:settings', updated);
+        rebuildTrayMenu();
+      },
+    },
+    {
+      label: 'Esconder detrás de ventanas maximizadas',
+      type: 'checkbox',
+      checked: settings.triggers.hideBehindMaximized,
+      click: () => {
+        const cur = store.get();
+        const nextVal = !cur.triggers.hideBehindMaximized;
+        const updated = store.update({
+          triggers: {
+            ...cur.triggers,
+            hideBehindMaximized: nextVal,
+          },
+        });
+        if (!nextVal && hiddenBehindMaximized && notchWindow && !notchWindow.isDestroyed()) {
+          hiddenBehindMaximized = false;
+          peekingFromTopEdge = false;
+          notchWindow.setAlwaysOnTop(true, 'screen-saver');
           notchWindow.showInactive();
         }
         broadcast('event:settings', updated);
@@ -638,31 +675,111 @@ function startPollingLoops(): void {
   systemTimer = setInterval(() => void pollSystem(), Math.max(1500, store.get().system.pollIntervalMs));
   notifTimer = setInterval(() => void pollNotifications(), 2500);
 
-  // Fullscreen video / game auto-hide check (every 800ms)
+  // Fullscreen video / game & maximized window auto-hide check (every 650ms)
+  const hideBehindWindow = () => {
+    if (!notchWindow || notchWindow.isDestroyed()) return;
+    notchWindow.webContents.send('event:notch-state', 'compact');
+    notchWindow.setAlwaysOnTop(false);
+    notchWindow.hide();
+  };
+
+  const restoreSuspendedTop = () => {
+    if (!notchWindow || notchWindow.isDestroyed()) return;
+    notchWindow.setAlwaysOnTop(true, 'screen-saver');
+    notchWindow.showInactive();
+  };
+
   const pollFullscreen = async () => {
     if (!notchWindow || notchWindow.isDestroyed()) return;
-    const hideEnabled = store.get().triggers.hideInFullscreen;
-    if (!hideEnabled) {
-      if (hiddenByFullscreen) {
-        hiddenByFullscreen = false;
-        notchWindow.showInactive();
-      }
-      return;
-    }
+    const settings = store.get();
+    const hideFs = settings.triggers.hideInFullscreen;
+    const hideMax = settings.triggers.hideBehindMaximized;
 
     const fsState = await bridge.getFullscreenState();
     if (!fsState) return;
 
-    if (fsState.isFullscreen && !hiddenByFullscreen) {
-      hiddenByFullscreen = true;
-      notchWindow.webContents.send('event:notch-state', 'compact');
-      notchWindow.hide();
-    } else if (!fsState.isFullscreen && hiddenByFullscreen) {
+    // 1. Exclusive fullscreen games / fullscreen videos
+    if (hideFs && fsState.isFullscreen) {
+      if (!hiddenByFullscreen) {
+        hiddenByFullscreen = true;
+        hiddenBehindMaximized = false;
+        peekingFromTopEdge = false;
+        hideBehindWindow();
+      }
+      return;
+    } else if (hiddenByFullscreen) {
       hiddenByFullscreen = false;
-      notchWindow.showInactive();
+      if (!(hideMax && fsState.isMaximized)) {
+        restoreSuspendedTop();
+      }
+    }
+
+    // 2. Maximized desktop window: tuck VISIO behind it until cursor brushes top edge
+    maximizedActive = Boolean(fsState.isMaximized);
+    if (hideMax && maximizedActive) {
+      if (!hiddenBehindMaximized && !peekingFromTopEdge && !notchHoverActive) {
+        hiddenBehindMaximized = true;
+        hideBehindWindow();
+      }
+    } else {
+      if (peekLeaveTimer) {
+        clearTimeout(peekLeaveTimer);
+        peekLeaveTimer = null;
+      }
+      if (hiddenBehindMaximized || peekingFromTopEdge) {
+        hiddenBehindMaximized = false;
+        peekingFromTopEdge = false;
+        restoreSuspendedTop();
+      }
     }
   };
-  fullscreenTimer = setInterval(() => void pollFullscreen(), 800);
+  fullscreenTimer = setInterval(() => void pollFullscreen(), 650);
+
+  // Fast 100ms top-edge mouse peek detector (0% CPU via native Electron screen.getCursorScreenPoint)
+  const pollTopEdgePeek = () => {
+    if (!notchWindow || notchWindow.isDestroyed()) return;
+    if (hiddenByFullscreen) return;
+    const settings = store.get();
+    if (!settings.triggers.hideBehindMaximized || !maximizedActive) return;
+
+    const cursor = screen.getCursorScreenPoint();
+    const display = getTargetDisplay(settings);
+    const inMonitorX =
+      cursor.x >= display.bounds.x && cursor.x <= display.bounds.x + display.bounds.width;
+    const touchingTopEdge = inMonitorX && cursor.y <= display.bounds.y + 4;
+    const nearTopEdge = inMonitorX && cursor.y <= display.bounds.y + 14;
+
+    if (hiddenBehindMaximized && touchingTopEdge) {
+      if (peekLeaveTimer) {
+        clearTimeout(peekLeaveTimer);
+        peekLeaveTimer = null;
+      }
+      hiddenBehindMaximized = false;
+      peekingFromTopEdge = true;
+      restoreSuspendedTop();
+      return;
+    }
+
+    if (peekingFromTopEdge) {
+      if (nearTopEdge || notchHoverActive) {
+        if (peekLeaveTimer) {
+          clearTimeout(peekLeaveTimer);
+          peekLeaveTimer = null;
+        }
+      } else if (!peekLeaveTimer) {
+        const delay = Math.max(250, settings.triggers.hoverCloseDelayMs ?? 360) + 120;
+        peekLeaveTimer = setTimeout(() => {
+          peekLeaveTimer = null;
+          if (!notchHoverActive && maximizedActive && store.get().triggers.hideBehindMaximized) {
+            peekingFromTopEdge = false;
+            hiddenBehindMaximized = true;
+            hideBehindWindow();
+          }
+        }, delay);
+      }
+    }
+  };
+  topEdgeTimer = setInterval(pollTopEdgePeek, 100);
 }
 
 function restartSystemTimer(): void {
@@ -678,6 +795,7 @@ function restartSystemTimer(): void {
 
 function registerIpcHandlers(): void {
   ipcMain.on('notch:set-ignore-mouse', (_event, ignore: boolean) => {
+    notchHoverActive = !ignore;
     if (notchWindow && !notchWindow.isDestroyed()) {
       notchWindow.setIgnoreMouseEvents(ignore, { forward: true });
     }
@@ -912,6 +1030,8 @@ if (!gotLock) {
     if (systemTimer) clearInterval(systemTimer);
     if (notifTimer) clearInterval(notifTimer);
     if (fullscreenTimer) clearInterval(fullscreenTimer);
+    if (topEdgeTimer) clearInterval(topEdgeTimer);
+    if (peekLeaveTimer) clearTimeout(peekLeaveTimer);
     clipboardManager?.stop();
     bridge?.stop();
   });

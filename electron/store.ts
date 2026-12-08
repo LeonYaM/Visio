@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS: VisioSettings = {
     shortcut: 'Alt+Space',
     showSplash: true,
     hideInFullscreen: true,
+    hideBehindMaximized: true,
   },
   notifications: {
     enabled: true,

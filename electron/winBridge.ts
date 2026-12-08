@@ -29,6 +29,7 @@ export interface WindowsNotifPollResult {
 
 export interface FullscreenStateInfo {
   isFullscreen: boolean;
+  isMaximized: boolean;
   processName: string;
   reason: string;
 }

@@ -413,6 +413,14 @@ export const SettingsView: React.FC = () => {
               }
             />
             <ToggleRow
+              label="Esconder detrás de ventanas maximizadas"
+              description="Mantiene VISIO suspendida en el escritorio, la esconde detrás cuando maximizas una ventana y la muestra al rozar con el mouse el borde superior."
+              checked={settings.triggers.hideBehindMaximized}
+              onChange={(v) =>
+                patch({ triggers: { ...settings.triggers, hideBehindMaximized: v } })
+              }
+            />
+            <ToggleRow
               label="Ocultar automáticamente en pantalla completa"
               description="Esconde VISIO sin cerrarse al ver videos en pantalla completa (web o apps) y al ejecutar videojuegos."
               checked={settings.triggers.hideInFullscreen}
