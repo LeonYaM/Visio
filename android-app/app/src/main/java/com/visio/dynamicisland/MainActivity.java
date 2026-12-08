@@ -9,6 +9,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.media.AudioManager;
@@ -70,6 +71,35 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/www/index.html");
+
+        // Auto-start floating overlay if enabled and permission is already granted
+        SharedPreferences prefs = getSharedPreferences(VisioOverlayService.PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true) && Settings.canDrawOverlays(this)) {
+            startOrUpdateOverlayService(this, VisioOverlayService.ACTION_START);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        SharedPreferences prefs = getSharedPreferences(VisioOverlayService.PREFS_NAME, MODE_PRIVATE);
+        if (prefs.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true) && Settings.canDrawOverlays(this)) {
+            startOrUpdateOverlayService(this, VisioOverlayService.ACTION_START);
+        }
+    }
+
+    static void startOrUpdateOverlayService(Context ctx, String action) {
+        try {
+            Intent svc = new Intent(ctx, VisioOverlayService.class);
+            svc.setAction(action);
+            if (VisioOverlayService.ACTION_STOP.equals(action)) {
+                ctx.startService(svc);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ctx.startForegroundService(svc);
+            } else {
+                ctx.startService(svc);
+            }
+        } catch (Exception ignored) { }
     }
 
     @Override
@@ -284,6 +314,107 @@ public class MainActivity extends Activity {
                 }
             } catch (Exception ignored) { }
             return false;
+        }
+
+        @JavascriptInterface
+        public boolean canDrawOverlays() {
+            return Settings.canDrawOverlays(ctx);
+        }
+
+        @JavascriptInterface
+        public void requestOverlayPermission() {
+            try {
+                Intent intent = new Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:" + ctx.getPackageName())
+                );
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(intent);
+            } catch (Exception e) {
+                try {
+                    Intent fallback = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    ctx.startActivity(fallback);
+                } catch (Exception ignored) { }
+            }
+        }
+
+        @JavascriptInterface
+        public String getOverlayConfigJson() {
+            try {
+                SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+                JSONObject o = new JSONObject();
+                o.put("notchEnabled", p.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true));
+                o.put("autoStart", p.getBoolean(VisioOverlayService.KEY_AUTO_START, true));
+                o.put("xPct", p.getInt(VisioOverlayService.KEY_X_PCT, 50));
+                o.put("yPct", p.getInt(VisioOverlayService.KEY_Y_PCT, 2));
+                o.put("widthDp", p.getInt(VisioOverlayService.KEY_WIDTH_DP, 168));
+                o.put("heightDp", p.getInt(VisioOverlayService.KEY_HEIGHT_DP, 38));
+                o.put("canDrawOverlays", Settings.canDrawOverlays(ctx));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean setOverlayEnabled(boolean enabled) {
+            SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+            p.edit().putBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, enabled).apply();
+            if (enabled) {
+                if (!Settings.canDrawOverlays(ctx)) {
+                    requestOverlayPermission();
+                    return false;
+                }
+                startOrUpdateOverlayService(ctx, VisioOverlayService.ACTION_START);
+                return true;
+            } else {
+                startOrUpdateOverlayService(ctx, VisioOverlayService.ACTION_STOP);
+                return true;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean setAutoStart(boolean enabled) {
+            SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+            p.edit().putBoolean(VisioOverlayService.KEY_AUTO_START, enabled).apply();
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean setOverlayPosition(int xPct, int yPct, int widthDp, int heightDp) {
+            SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+            p.edit()
+                    .putInt(VisioOverlayService.KEY_X_PCT, Math.max(0, Math.min(100, xPct)))
+                    .putInt(VisioOverlayService.KEY_Y_PCT, Math.max(0, Math.min(100, yPct)))
+                    .putInt(VisioOverlayService.KEY_WIDTH_DP, Math.max(110, Math.min(320, widthDp)))
+                    .putInt(VisioOverlayService.KEY_HEIGHT_DP, Math.max(28, Math.min(72, heightDp)))
+                    .apply();
+            if (p.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true) && Settings.canDrawOverlays(ctx)) {
+                startOrUpdateOverlayService(ctx, VisioOverlayService.ACTION_UPDATE);
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void syncOverlayAppearance(String eyeStyle, String layerColor, String textColor, String accentColor) {
+            SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+            p.edit()
+                    .putString(VisioOverlayService.KEY_EYE_STYLE, eyeStyle)
+                    .putString(VisioOverlayService.KEY_LAYER_COLOR, layerColor)
+                    .putString(VisioOverlayService.KEY_TEXT_COLOR, textColor)
+                    .putString(VisioOverlayService.KEY_ACCENT_COLOR, accentColor)
+                    .apply();
+            if (p.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true) && Settings.canDrawOverlays(ctx)) {
+                startOrUpdateOverlayService(ctx, VisioOverlayService.ACTION_UPDATE);
+            }
+        }
+
+        @JavascriptInterface
+        public void minimizeToFloating() {
+            if (ctx instanceof Activity) {
+                ((Activity) ctx).runOnUiThread(() -> ((Activity) ctx).moveTaskToBack(true));
+            }
         }
     }
 }

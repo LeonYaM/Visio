@@ -11,6 +11,16 @@ import {
 
 export type AndroidDeviceType = 'phone' | 'tablet' | 'tv';
 
+export interface AndroidOverlayConfig {
+  notchEnabled: boolean;
+  autoStart: boolean;
+  xPct: number;
+  yPct: number;
+  widthDp: number;
+  heightDp: number;
+  canDrawOverlays: boolean;
+}
+
 interface NativeAndroidBridge {
   getDeviceType?: () => string;
   getSystemInfoJson?: () => string;
@@ -20,6 +30,43 @@ interface NativeAndroidBridge {
   openExternal?: (url: string) => void;
   getClipboardText?: () => string;
   copyText?: (text: string) => boolean;
+  canDrawOverlays?: () => boolean;
+  requestOverlayPermission?: () => void;
+  getOverlayConfigJson?: () => string;
+  setOverlayEnabled?: (enabled: boolean) => boolean;
+  setAutoStart?: (enabled: boolean) => boolean;
+  setOverlayPosition?: (xPct: number, yPct: number, widthDp: number, heightDp: number) => boolean;
+  syncOverlayAppearance?: (eyeStyle: string, layerColor: string, textColor: string, accentColor: string) => void;
+  minimizeToFloating?: () => void;
+}
+
+export function getAndroidOverlayConfig(): AndroidOverlayConfig {
+  try {
+    const raw = window.VisioAndroid?.getOverlayConfigJson?.();
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        notchEnabled: Boolean(parsed.notchEnabled ?? true),
+        autoStart: Boolean(parsed.autoStart ?? true),
+        xPct: Number(parsed.xPct ?? 50),
+        yPct: Number(parsed.yPct ?? 2),
+        widthDp: Number(parsed.widthDp ?? 168),
+        heightDp: Number(parsed.heightDp ?? 38),
+        canDrawOverlays: Boolean(parsed.canDrawOverlays ?? false),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    notchEnabled: true,
+    autoStart: true,
+    xPct: 50,
+    yPct: 2,
+    widthDp: 168,
+    heightDp: 38,
+    canDrawOverlays: false,
+  };
 }
 
 declare global {
@@ -199,6 +246,16 @@ export function installAndroidVisioAPI(): void {
   const saveSettings = () => {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore
+    }
+    try {
+      window.VisioAndroid?.syncOverlayAppearance?.(
+        settings.personalization.eyeStyle,
+        settings.personalization.theme.layerColor,
+        settings.personalization.theme.textColor,
+        settings.personalization.theme.accentColor
+      );
     } catch {
       // ignore
     }

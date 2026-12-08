@@ -5,12 +5,22 @@ import {
   ClipboardCopy,
   Disc3,
   Home,
+  Layers,
+  Move,
   Palette,
+  Power,
+  Settings,
+  ShieldAlert,
   Smartphone,
   Tablet,
   Tv,
 } from 'lucide-react';
-import { AndroidDeviceType, detectAndroidDeviceType } from '../android/androidBridge';
+import {
+  AndroidDeviceType,
+  AndroidOverlayConfig,
+  detectAndroidDeviceType,
+  getAndroidOverlayConfig,
+} from '../android/androidBridge';
 import { ClipboardModule } from '../components/ClipboardModule';
 import { EqualizerBars } from '../components/EqualizerBars';
 import { HomeModule } from '../components/HomeModule';
@@ -30,10 +40,13 @@ import {
   WeatherInfo,
 } from '../types';
 
+type MobileTabId = DockItemId | 'settings';
+
 export const MobileTvView: React.FC = () => {
   const [deviceType, setDeviceType] = useState<AndroidDeviceType>(() => detectAndroidDeviceType());
   const [settings, setSettings] = useState<VisioSettings | null>(null);
-  const [activeTab, setActiveTab] = useState<DockItemId>('home');
+  const [activeTab, setActiveTab] = useState<MobileTabId>('home');
+  const [overlayCfg, setOverlayCfg] = useState<AndroidOverlayConfig>(() => getAndroidOverlayConfig());
   const [notchOpen, setNotchOpen] = useState(true);
   const [media, setMedia] = useState<MediaState | null>(null);
   const [system, setSystem] = useState<SystemInfo | null>(null);
@@ -64,8 +77,13 @@ export const MobileTvView: React.FC = () => {
 
   useEffect(() => {
     const onResize = () => setDeviceType(detectAndroidDeviceType());
+    const onFocus = () => setOverlayCfg(getAndroidOverlayConfig());
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   useEffect(() => {
@@ -158,21 +176,49 @@ export const MobileTvView: React.FC = () => {
     void window.visioAPI.updateSettings(partial).then(setSettings);
   };
 
+  const updateOverlayPos = (next: Partial<AndroidOverlayConfig>) => {
+    const merged = { ...overlayCfg, ...next };
+    setOverlayCfg(merged);
+    window.VisioAndroid?.setOverlayPosition?.(
+      merged.xPct,
+      merged.yPct,
+      merged.widthDp,
+      merged.heightDp
+    );
+  };
+
+  const toggleFloatingNotch = (enabled: boolean) => {
+    window.VisioAndroid?.setOverlayEnabled?.(enabled);
+    setOverlayCfg((cur) => ({
+      ...cur,
+      notchEnabled: enabled,
+      canDrawOverlays: window.VisioAndroid?.canDrawOverlays?.() ?? cur.canDrawOverlays,
+    }));
+  };
+
+  const toggleAndroidStartup = (enabled: boolean) => {
+    window.VisioAndroid?.setAutoStart?.(enabled);
+    setOverlayCfg((cur) => ({ ...cur, autoStart: enabled }));
+  };
+
   const dockButtons: Array<{
-    id: DockItemId;
+    id: MobileTabId;
     label: string;
     icon: React.FC<{ className?: string }>;
     badge?: number;
-  }> = (
-    [
-      { id: 'home', label: 'Inicio', icon: Home },
-      { id: 'media', label: 'Multimedia', icon: Disc3 },
-      { id: 'system', label: 'Sistema', icon: Activity },
-      { id: 'notifications', label: 'Alertas', icon: Bell, badge: unreadCount },
-      { id: 'clipboard', label: 'Portapapeles', icon: ClipboardCopy },
-      { id: 'personalization', label: 'Personalizar', icon: Palette },
-    ] as const
-  ).filter((b) => dockConfig[b.id]);
+  }> = [
+    ...(
+      [
+        { id: 'home', label: 'Inicio', icon: Home },
+        { id: 'media', label: 'Multimedia', icon: Disc3 },
+        { id: 'system', label: 'Sistema', icon: Activity },
+        { id: 'notifications', label: 'Alertas', icon: Bell, badge: unreadCount },
+        { id: 'clipboard', label: 'Portapapeles', icon: ClipboardCopy },
+        { id: 'personalization', label: 'Personalizar', icon: Palette },
+      ] as Array<{ id: DockItemId; label: string; icon: React.FC<{ className?: string }>; badge?: number }>
+    ).filter((b) => dockConfig[b.id]),
+    { id: 'settings', label: 'Configuración', icon: Settings },
+  ];
 
   const pulseClass =
     notifPulse === 'important'
@@ -299,6 +345,218 @@ export const MobileTvView: React.FC = () => {
             {activeTab === 'personalization' && (
               <div className={isPhone ? '[&_.grid-cols-5]:grid-cols-2 [&_.grid-cols-4]:grid-cols-2' : ''}>
                 <PersonalizationModule settings={settings} onUpdate={patchSettings} />
+              </div>
+            )}
+            {activeTab === 'settings' && (
+              <div className="space-y-4 visio-fade-up">
+                <div>
+                  <h2 className="text-base font-semibold">Configuración de Notch Flotante</h2>
+                  <p className="mt-0.5 text-xs opacity-60">
+                    Activa el Notch flotante para que siga visible en tu escritorio aunque cierres esta ventana, e inicie con Android.
+                  </p>
+                </div>
+
+                {/* Permission banner if overlay permission not yet granted */}
+                {!overlayCfg.canDrawOverlays && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5"
+                    style={{
+                      backgroundColor: `${theme.accentColor}1E`,
+                      borderColor: `${theme.accentColor}66`,
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <ShieldAlert className="h-5 w-5 shrink-0" style={{ color: theme.accentColor }} />
+                      <div>
+                        <p className="text-xs font-semibold">Permiso de superposición requerido</p>
+                        <p className="text-[11px] opacity-70">
+                          Concede &quot;Mostrar sobre otras aplicaciones&quot; para mantener VISIO flotando.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.VisioAndroid?.requestOverlayPermission?.()}
+                      style={{ backgroundColor: theme.accentColor }}
+                      className="rounded-xl px-3 py-1.5 text-xs font-semibold text-[#090A0D]"
+                    >
+                      Conceder permiso
+                    </button>
+                  </div>
+                )}
+
+                {/* Toggles: Notch Flotante + Inicio con Android */}
+                <div className="space-y-2.5">
+                  <div
+                    style={{ backgroundColor: theme.cardColor }}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-3.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Layers className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+                      <div>
+                        <p className="text-xs font-semibold">Activar Notch flotante</p>
+                        <p className="text-[11px] opacity-60">
+                          Permanece flotando sobre el escritorio y otras apps al cerrar esta ventana.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleFloatingNotch(!overlayCfg.notchEnabled)}
+                      className="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                      style={{
+                        backgroundColor: overlayCfg.notchEnabled ? theme.accentColor : '#292D35',
+                      }}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          overlayCfg.notchEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div
+                    style={{ backgroundColor: theme.cardColor }}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-3.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Power className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+                      <div>
+                        <p className="text-xs font-semibold">Iniciar con el sistema operativo</p>
+                        <p className="text-[11px] opacity-60">
+                          Inicia la cápsula flotante VISIO automáticamente al encender Android / Android TV.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleAndroidStartup(!overlayCfg.autoStart)}
+                      className="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                      style={{
+                        backgroundColor: overlayCfg.autoStart ? theme.accentColor : '#292D35',
+                      }}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          overlayCfg.autoStart ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Position anywhere on the desktop */}
+                <div
+                  style={{ backgroundColor: theme.cardColor }}
+                  className="space-y-3 rounded-2xl border border-white/10 p-3.5"
+                >
+                  <div className="flex items-center gap-2">
+                    <Move className="h-4 w-4" style={{ color: theme.accentColor }} />
+                    <p className="text-xs font-semibold">Ubicación en cualquier parte del escritorio</p>
+                  </div>
+                  <p className="text-[11px] opacity-60">
+                    Elige una posición rápida, ajusta con precisión X/Y o arrastra directamente el Notch flotante con tu dedo.
+                  </p>
+
+                  {/* 6 Quick Presets */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { label: 'Arriba Izq.', x: 4, y: 2 },
+                      { label: 'Arriba Centro', x: 50, y: 2 },
+                      { label: 'Arriba Der.', x: 96, y: 2 },
+                      { label: 'Abajo Izq.', x: 4, y: 94 },
+                      { label: 'Centro', x: 50, y: 50 },
+                      { label: 'Abajo Der.', x: 96, y: 94 },
+                    ].map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => updateOverlayPos({ xPct: p.x, yPct: p.y })}
+                        className="rounded-xl border border-white/10 bg-white/5 px-2 py-1.5 text-[11px] font-medium transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-[#35D6C5]"
+                      >
+                        {p.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Fine X / Y / Width / Height Sliders */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <div className="mb-1 flex justify-between text-[11px]">
+                        <span className="opacity-75">Posición X</span>
+                        <span className="font-semibold tabular-nums">{overlayCfg.xPct}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={overlayCfg.xPct}
+                        onChange={(e) => updateOverlayPos({ xPct: Number(e.target.value) })}
+                        className="visio-range w-full"
+                      />
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-[11px]">
+                        <span className="opacity-75">Posición Y</span>
+                        <span className="font-semibold tabular-nums">{overlayCfg.yPct}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={overlayCfg.yPct}
+                        onChange={(e) => updateOverlayPos({ yPct: Number(e.target.value) })}
+                        className="visio-range w-full"
+                      />
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-[11px]">
+                        <span className="opacity-75">Anchura</span>
+                        <span className="font-semibold tabular-nums">{overlayCfg.widthDp} dp</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={120}
+                        max={280}
+                        step={4}
+                        value={overlayCfg.widthDp}
+                        onChange={(e) => updateOverlayPos({ widthDp: Number(e.target.value) })}
+                        className="visio-range w-full"
+                      />
+                    </div>
+                    <div>
+                      <div className="mb-1 flex justify-between text-[11px]">
+                        <span className="opacity-75">Altura</span>
+                        <span className="font-semibold tabular-nums">{overlayCfg.heightDp} dp</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={30}
+                        max={64}
+                        step={2}
+                        value={overlayCfg.heightDp}
+                        onChange={(e) => updateOverlayPos({ heightDp: Number(e.target.value) })}
+                        className="visio-range w-full"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Minimize settings window leaving Notch floating */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (overlayCfg.notchEnabled) {
+                      window.VisioAndroid?.setOverlayEnabled?.(true);
+                    }
+                    window.VisioAndroid?.minimizeToFloating?.();
+                  }}
+                  style={{ backgroundColor: theme.accentColor }}
+                  className="w-full rounded-2xl py-2.5 text-xs font-semibold text-[#090A0D] shadow-lg transition hover:brightness-110"
+                >
+                  Minimizar ventana y dejar VISIO flotando
+                </button>
               </div>
             )}
           </div>
