@@ -132,6 +132,53 @@ namespace VisioNative {
         [DllImport("shell32.dll")]
         private static extern int SHQueryUserNotificationState(out int pquns);
 
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+        private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+        private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool SetWindowText(IntPtr hWnd, string lpString);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        public static bool ConfigureOverlayWindow(long hwndVal) {
+            try {
+                IntPtr hwnd = new IntPtr(hwndVal);
+                if (hwnd == IntPtr.Zero) return false;
+
+                // 1. Remove WS_EX_APPWINDOW and add WS_EX_TOOLWINDOW so Windows never shows a blank/ghost window in Alt+Tab or Task View
+                const int GWL_EXSTYLE = -20;
+                const long WS_EX_TOOLWINDOW = 0x00000080L;
+                const long WS_EX_APPWINDOW = 0x00040000L;
+                long exStyle = GetWindowLongPtr64(hwnd, GWL_EXSTYLE).ToInt64();
+                exStyle = (exStyle | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+                SetWindowLongPtr64(hwnd, GWL_EXSTYLE, new IntPtr(exStyle));
+
+                // 2. Disable Windows 11 DWM non-client shadow/border & rounded ghost frame around the transparent overlay
+                int ncrpDisabled = 1; // DWMNCRP_DISABLED
+                DwmSetWindowAttribute(hwnd, 2, ref ncrpDisabled, sizeof(int));
+
+                int doNotRound = 1; // DWMWCP_DONOTROUND
+                DwmSetWindowAttribute(hwnd, 33, ref doNotRound, sizeof(int));
+
+                int borderNone = unchecked((int)0xFFFFFFFE); // DWMWA_COLOR_NONE
+                DwmSetWindowAttribute(hwnd, 34, ref borderNone, sizeof(int));
+
+                // 3. Clear Win32 window title and apply frame change without moving/activating
+                SetWindowText(hwnd, "");
+                SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
         public static bool IsFullscreenAppActive(out string procName, out string reason, out bool isMaximized) {
             procName = "";
             reason = "";
@@ -835,6 +882,10 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
                     processName = $fsProc
                     reason = $fsReason
                 }
+            }
+            "configure_overlay" {
+                $ok = [VisioNative.WinApi]::ConfigureOverlayWindow([long]$req.hwnd)
+                $payload = @{ ok = $ok }
             }
             "ping" { $payload = @{ pong = $true } }
             default { $payload = @{ error = "unknown_cmd" } }

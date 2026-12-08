@@ -111,6 +111,7 @@ export const NotchView: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    document.title = '';
     const t = setInterval(() => {
       setClock(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
     }, 10000);

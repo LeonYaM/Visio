@@ -173,4 +173,9 @@ export class WindowsBridge {
   public async getFullscreenState(): Promise<FullscreenStateInfo | null> {
     return this.request<FullscreenStateInfo>('fullscreen_state', {}, 1500);
   }
+
+  public async configureOverlayWindow(hwnd: number): Promise<boolean> {
+    const res = await this.request<{ ok: boolean }>('configure_overlay', { hwnd }, 2500);
+    return Boolean(res?.ok);
+  }
 }

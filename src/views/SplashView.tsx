@@ -6,6 +6,7 @@ export const SplashView: React.FC = () => {
   const [eyeStyle, setEyeStyle] = useState<EyeStyleId>('visio');
 
   useEffect(() => {
+    document.title = '';
     void window.visioAPI.getSettings().then((s) => {
       setEyeStyle(s.personalization.eyeStyle);
     });

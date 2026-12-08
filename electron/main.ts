@@ -275,16 +275,46 @@ function positionNotchWindow(): void {
   notchWindow.setBounds({ x, y, width: winWidth, height: winHeight }, false);
 }
 
+function getNativeHwndNumber(win: BrowserWindow | null): number {
+  if (!win || win.isDestroyed()) return 0;
+  try {
+    const buf = win.getNativeWindowHandle();
+    if (buf.length >= 8) {
+      return Number(buf.readBigInt64LE(0));
+    }
+    return buf.readInt32LE(0);
+  } catch {
+    return 0;
+  }
+}
+
+function applyOverlayWin32Cleanup(win: BrowserWindow | null): void {
+  const hwnd = getNativeHwndNumber(win);
+  if (!hwnd) return;
+  const run = () => {
+    void bridge?.configureOverlayWindow(hwnd);
+  };
+  run();
+  // Retry once after bridge is guaranteed ready
+  setTimeout(run, 1200);
+}
+
 function createSplashWindow(): void {
   splashWindow = new BrowserWindow({
     width: 380,
     height: 280,
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
+    thickFrame: false,
+    hasShadow: false,
     alwaysOnTop: true,
     resizable: false,
     center: true,
-    skipTaskbar: false,
+    skipTaskbar: true,
+    focusable: false,
+    type: 'toolbar',
+    show: false,
     icon: getAppIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -292,6 +322,20 @@ function createSplashWindow(): void {
       nodeIntegration: false,
     },
   });
+
+  splashWindow.once('ready-to-show', () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      applyOverlayWin32Cleanup(splashWindow);
+      splashWindow.showInactive();
+    }
+  });
+
+  // Safety fallback so splash can never linger on screen
+  setTimeout(() => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.destroy();
+    }
+  }, 2800);
 
   splashWindow.loadURL(getWindowUrl('splash'));
   splashWindow.on('closed', () => {
@@ -302,8 +346,8 @@ function createSplashWindow(): void {
 function createNotchWindow(): void {
   const settings = store.get();
   const display = getTargetDisplay(settings);
-  const winWidth = Math.max(settings.appearance.panelWidth + 48, 600);
-  const winHeight = 460;
+  const winWidth = Math.max(settings.appearance.panelWidth + 64, 660);
+  const winHeight = 480;
 
   notchWindow = new BrowserWindow({
     width: winWidth,
@@ -312,14 +356,17 @@ function createNotchWindow(): void {
     y: display.bounds.y + settings.appearance.topOffset,
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
+    thickFrame: false,
+    hasShadow: false,
     alwaysOnTop: true,
     skipTaskbar: true,
+    type: 'toolbar',
     resizable: false,
     movable: false,
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
-    hasShadow: false,
     show: false,
     icon: getAppIconPath(),
     webPreferences: {
@@ -336,14 +383,16 @@ function createNotchWindow(): void {
   notchWindow.loadURL(getWindowUrl('notch'));
 
   notchWindow.once('ready-to-show', () => {
+    notchWindow?.setTitle('');
     positionNotchWindow();
+    applyOverlayWin32Cleanup(notchWindow);
     notchWindow?.showInactive();
     if (splashWindow && !splashWindow.isDestroyed()) {
       setTimeout(() => {
         if (splashWindow && !splashWindow.isDestroyed()) {
-          splashWindow.close();
+          splashWindow.destroy();
         }
-      }, 1500);
+      }, 1100);
     }
   });
 
@@ -367,12 +416,17 @@ function openSettingsWindow(): void {
     title: 'Configuración – VISIO',
     backgroundColor: '#090A0D',
     autoHideMenuBar: true,
+    show: false,
     icon: getAppIconPath(),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  settingsWindow.once('ready-to-show', () => {
+    settingsWindow?.show();
   });
 
   settingsWindow.loadURL(getWindowUrl('settings'));
@@ -682,8 +736,8 @@ function startPollingLoops(): void {
   const hideBehindWindow = () => {
     if (!notchWindow || notchWindow.isDestroyed()) return;
     notchWindow.webContents.send('event:notch-state', 'compact');
-    notchWindow.setAlwaysOnTop(false);
     notchWindow.hide();
+    notchWindow.setAlwaysOnTop(false);
   };
 
   const restoreSuspendedTop = () => {
