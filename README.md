@@ -2,6 +2,10 @@
 
 **VISIO** es una aplicación de escritorio para Windows 10 y Windows 11 que incorpora una cápsula interactiva, minimalista y flotante tipo *Dynamic Island* en la parte superior central de la pantalla.
 
+## Descarga directa (Windows 10 / 11)
+
+- **[Descargar VISIO-Setup-1.0.0.exe (Instalador personalizado para Windows x64)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Setup-1.0.0.exe)**
+
 ## Características Principales
 
 - **Identidad Visual Original**: Logotipo geométrico de dos ojos estilizados en versión identidad (`#438AFF` → `#35D6C5`) y monocromática (`#FFFFFF`), integrado en el Notch, pantalla de inicio, ventana de configuración, barra de tareas, bandeja del sistema e instalador.
