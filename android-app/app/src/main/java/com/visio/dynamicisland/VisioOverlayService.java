@@ -492,9 +492,7 @@ public class VisioOverlayService extends Service {
             ws.setDomStorageEnabled(true);
             ws.setDatabaseEnabled(true);
             ws.setAllowFileAccess(true);
-            ws.setAllowContentAccess(true);
-            ws.setAllowFileAccessFromFileURLs(true);
-            ws.setAllowUniversalAccessFromFileURLs(true);
+            ws.setAllowContentAccess(false);
             ws.setMediaPlaybackRequiresUserGesture(false);
             ws.setUseWideViewPort(true);
             ws.setLoadWithOverviewMode(true);

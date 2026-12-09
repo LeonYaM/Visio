@@ -379,7 +379,7 @@ export const MobileTvView: React.FC = () => {
             {activeTab === 'settings' && (
               <div className="space-y-4 visio-fade-up">
                 <div>
-                  <h2 className="text-base font-semibold">Configuración de Barra Superior y Notch · v1.4.0</h2>
+                  <h2 className="text-base font-semibold">Configuración de Barra Superior y Notch · v1.5.0</h2>
                   <p className="mt-0.5 text-xs opacity-60">
                     Compatible con Android 13, 14, 15 y 16 (y Android TV). Reemplaza la barra superior con batería, cobertura, reloj y notificaciones, o usa el Notch flotante en cualquier parte del escritorio.
                   </p>

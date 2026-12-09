@@ -114,7 +114,7 @@ const installerSidebarSvg = `
 
   <!-- Subtle bottom pill decoration -->
   <rect x="34" y="266" width="96" height="22" rx="11" fill="#17191F" stroke="#292D35" stroke-width="1"/>
-  <text x="82" y="280" text-anchor="middle" fill="#D1D5DB" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600">Versión 1.4.0</text>
+  <text x="82" y="280" text-anchor="middle" fill="#D1D5DB" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600">Versión 1.5.0</text>
 
   <!-- Right hairline border -->
   <rect x="163" y="0" width="1" height="314" fill="#292D35"/>

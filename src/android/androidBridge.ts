@@ -48,6 +48,7 @@ interface NativeAndroidBridge {
   minimizeToFloating?: () => void;
   isFloatingPanelMode?: () => boolean;
   closeFloatingPanel?: () => void;
+  fetchHttpsText?: (url: string) => string;
 }
 
 export function getAndroidOverlayConfig(): AndroidOverlayConfig {
@@ -373,18 +374,29 @@ export function installAndroidVisioAPI(): void {
     }
   }, 3000);
 
+  const fetchJsonSafe = async (url: string): Promise<any> => {
+    try {
+      const nativeText = window.VisioAndroid?.fetchHttpsText?.(url);
+      if (nativeText && nativeText.trim().startsWith('{')) {
+        return JSON.parse(nativeText);
+      }
+    } catch {
+      // fallback to browser fetch
+    }
+    const res = await fetch(url);
+    return res.json();
+  };
+
   const fetchWeather = async (force = false): Promise<WeatherInfo | null> => {
     if (settings.system.locationPermission !== 'granted') return null;
     if (!force && cachedWeather && Date.now() - cachedWeather.updatedAt < 15 * 60 * 1000) {
       return cachedWeather;
     }
     try {
-      const geoRes = await fetch('https://ipwho.is/');
-      const geo: any = await geoRes.json();
+      const geo: any = await fetchJsonSafe('https://ipwho.is/');
       if (!geo || typeof geo.latitude !== 'number') return cachedWeather;
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${geo.latitude}&longitude=${geo.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m&timezone=auto`;
-      const wRes = await fetch(url);
-      const wJson: any = await wRes.json();
+      const wJson: any = await fetchJsonSafe(url);
       const cur = wJson?.current;
       if (!cur) return cachedWeather;
       const code = Number(cur.weather_code ?? 0);
