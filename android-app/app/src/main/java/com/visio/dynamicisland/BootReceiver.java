@@ -13,19 +13,22 @@ public class BootReceiver extends BroadcastReceiver {
         if (intent == null || intent.getAction() == null) return;
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
-                || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
-            SharedPreferences prefs = context.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
-            boolean autoStart = prefs.getBoolean(VisioOverlayService.KEY_AUTO_START, true);
-            boolean notchEnabled = prefs.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true);
-            if (autoStart && notchEnabled && Settings.canDrawOverlays(context)) {
-                Intent svc = new Intent(context, VisioOverlayService.class);
-                svc.setAction(VisioOverlayService.ACTION_START);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    context.startForegroundService(svc);
-                } else {
-                    context.startService(svc);
+            try {
+                SharedPreferences prefs = context.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+                boolean autoStart = prefs.getBoolean(VisioOverlayService.KEY_AUTO_START, true);
+                boolean notchEnabled = prefs.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true);
+                if (autoStart && notchEnabled && Settings.canDrawOverlays(context)) {
+                    Intent svc = new Intent(context, VisioOverlayService.class);
+                    svc.setAction(VisioOverlayService.ACTION_START);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        context.startForegroundService(svc);
+                    } else {
+                        context.startService(svc);
+                    }
                 }
+            } catch (Exception ignored) {
+                // Respect OS background foreground-service restrictions cleanly without crashing
             }
         }
     }

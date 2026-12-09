@@ -36,6 +36,7 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -177,11 +178,13 @@ public class VisioOverlayService extends Service {
                 .setOngoing(true)
                 .build();
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(NOTIF_ID, notif);
-        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(NOTIF_ID, notif);
+            }
+        } catch (Exception ignored) { }
     }
 
     private void createOverlay() {
@@ -467,7 +470,8 @@ public class VisioOverlayService extends Service {
                 }
             });
 
-            popupWebView = new WebView(this);
+            Context themedCtx = new ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+            popupWebView = new WebView(themedCtx);
             popupWebView.setBackgroundColor(Color.parseColor("#090A0D"));
             popupWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             WebSettings ws = popupWebView.getSettings();

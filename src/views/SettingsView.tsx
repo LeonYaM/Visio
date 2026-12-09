@@ -136,7 +136,7 @@ export const SettingsView: React.FC = () => {
           />
           <div>
             <h1 className="text-base font-bold tracking-[0.18em] text-white">VISIO</h1>
-            <p className="text-[11px] text-white/45">Dynamic Island · v1.1.0</p>
+            <p className="text-[11px] text-white/45">Dynamic Island · v1.2.0</p>
           </div>
         </div>
 
