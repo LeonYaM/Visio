@@ -40,6 +40,8 @@ interface NativeAndroidBridge {
   setOverlayPosition?: (xPct: number, yPct: number, widthDp: number, heightDp: number) => boolean;
   syncOverlayAppearance?: (eyeStyle: string, layerColor: string, textColor: string, accentColor: string) => void;
   minimizeToFloating?: () => void;
+  isFloatingPanelMode?: () => boolean;
+  closeFloatingPanel?: () => void;
 }
 
 export function getAndroidOverlayConfig(): AndroidOverlayConfig {

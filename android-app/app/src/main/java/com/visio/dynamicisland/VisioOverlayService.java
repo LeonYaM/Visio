@@ -1,5 +1,6 @@
 package com.visio.dynamicisland;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -12,11 +13,13 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -24,9 +27,16 @@ import android.os.Looper;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.view.WindowManager;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -55,6 +65,9 @@ public class VisioOverlayService extends Service {
     private WindowManager windowManager;
     private VisioFloatingCapsuleView capsuleView;
     private WindowManager.LayoutParams layoutParams;
+    private FrameLayout popupContainer;
+    private WebView popupWebView;
+    private boolean popupVisible = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private boolean isRunning = false;
 
@@ -207,9 +220,7 @@ public class VisioOverlayService extends Service {
                                     .putInt(KEY_Y_PCT, Math.max(0, Math.min(100, yPct)))
                                     .apply();
                         } else {
-                            Intent open = new Intent(VisioOverlayService.this, MainActivity.class);
-                            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                            startActivity(open);
+                            toggleFloatingPopup();
                         }
                         return true;
                 }
@@ -256,7 +267,149 @@ public class VisioOverlayService extends Service {
         }
     }
 
+    private void toggleFloatingPopup() {
+        handler.post(() -> {
+            if (popupVisible) {
+                closeFloatingPopup();
+            } else {
+                openFloatingPopup();
+            }
+        });
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
+    private void openFloatingPopup() {
+        if (popupVisible || windowManager == null || !Settings.canDrawOverlays(this)) return;
+        try {
+            DisplayMetrics dm = getResources().getDisplayMetrics();
+            float density = dm.density;
+            int minDp = Math.round(Math.min(dm.widthPixels, dm.heightPixels) / density);
+            boolean isLarge = minDp >= 600;
+
+            int popW = isLarge
+                    ? Math.min(Math.round(620 * density), Math.round(dm.widthPixels * 0.84f))
+                    : Math.round(dm.widthPixels * 0.94f);
+            int popH = isLarge
+                    ? Math.min(Math.round(470 * density), Math.round(dm.heightPixels * 0.74f))
+                    : Math.min(Math.round(520 * density), Math.round(dm.heightPixels * 0.68f));
+
+            int x = Math.max(0, (dm.widthPixels - popW) / 2);
+            int notchBottom = layoutParams != null ? (layoutParams.y + layoutParams.height + Math.round(10 * density)) : Math.round(56 * density);
+            int y = notchBottom;
+            if (y + popH > dm.heightPixels - Math.round(16 * density)) {
+                int above = layoutParams != null ? (layoutParams.y - popH - Math.round(10 * density)) : Math.round(24 * density);
+                y = Math.max(Math.round(16 * density), above);
+            }
+
+            int overlayType = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                    ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
+
+            WindowManager.LayoutParams popParams = new WindowManager.LayoutParams(
+                    popW,
+                    popH,
+                    overlayType,
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                            | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                            | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+            );
+            popParams.gravity = Gravity.TOP | Gravity.START;
+            popParams.x = x;
+            popParams.y = y;
+
+            final float cornerPx = 24f * density;
+            popupContainer = new FrameLayout(this) {
+                @Override
+                public boolean dispatchKeyEvent(KeyEvent event) {
+                    if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                        closeFloatingPopup();
+                        return true;
+                    }
+                    return super.dispatchKeyEvent(event);
+                }
+
+                @Override
+                public boolean onTouchEvent(MotionEvent event) {
+                    if (event.getAction() == MotionEvent.ACTION_OUTSIDE) {
+                        closeFloatingPopup();
+                        return true;
+                    }
+                    return super.onTouchEvent(event);
+                }
+            };
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(Color.parseColor("#090A0D"));
+            bg.setCornerRadius(cornerPx);
+            bg.setStroke(Math.max(2, Math.round(1.2f * density)), Color.parseColor("#292D35"));
+            popupContainer.setBackground(bg);
+            popupContainer.setElevation(18f * density);
+            popupContainer.setClipToOutline(true);
+            popupContainer.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), cornerPx);
+                }
+            });
+
+            popupWebView = new WebView(this);
+            popupWebView.setBackgroundColor(Color.parseColor("#090A0D"));
+            popupWebView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            WebSettings ws = popupWebView.getSettings();
+            ws.setJavaScriptEnabled(true);
+            ws.setDomStorageEnabled(true);
+            ws.setDatabaseEnabled(true);
+            ws.setAllowFileAccess(true);
+            ws.setAllowContentAccess(true);
+            ws.setAllowFileAccessFromFileURLs(true);
+            ws.setAllowUniversalAccessFromFileURLs(true);
+            ws.setMediaPlaybackRequiresUserGesture(false);
+            ws.setUseWideViewPort(true);
+            ws.setLoadWithOverviewMode(true);
+            ws.setSupportZoom(false);
+
+            popupWebView.setWebViewClient(new WebViewClient());
+            popupWebView.setWebChromeClient(new WebChromeClient());
+            popupWebView.addJavascriptInterface(
+                    new VisioAndroidBridge(this, () -> handler.post(this::closeFloatingPopup)),
+                    "VisioAndroid"
+            );
+
+            popupContainer.addView(
+                    popupWebView,
+                    new FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+            );
+
+            windowManager.addView(popupContainer, popParams);
+            popupVisible = true;
+            popupWebView.loadUrl("file:///android_asset/www/index.html?floating=1");
+        } catch (Exception ignored) {
+            closeFloatingPopup();
+        }
+    }
+
+    private void closeFloatingPopup() {
+        popupVisible = false;
+        if (popupWebView != null) {
+            try {
+                popupWebView.destroy();
+            } catch (Exception ignored) { }
+            popupWebView = null;
+        }
+        if (popupContainer != null && windowManager != null) {
+            try {
+                windowManager.removeView(popupContainer);
+            } catch (Exception ignored) { }
+            popupContainer = null;
+        }
+    }
+
     private void removeOverlay() {
+        closeFloatingPopup();
         isRunning = false;
         handler.removeCallbacks(animTick);
         if (capsuleView != null && windowManager != null) {

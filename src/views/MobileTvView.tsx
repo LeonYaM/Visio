@@ -14,6 +14,7 @@ import {
   Smartphone,
   Tablet,
   Tv,
+  X,
 } from 'lucide-react';
 import {
   AndroidDeviceType,
@@ -43,6 +44,10 @@ import {
 type MobileTabId = DockItemId | 'settings';
 
 export const MobileTvView: React.FC = () => {
+  const isFloatingPopup =
+    typeof window !== 'undefined' &&
+    (Boolean(window.VisioAndroid?.isFloatingPanelMode?.()) ||
+      new URLSearchParams(window.location.search).get('floating') === '1');
   const [deviceType, setDeviceType] = useState<AndroidDeviceType>(() => detectAndroidDeviceType());
   const [settings, setSettings] = useState<VisioSettings | null>(null);
   const [activeTab, setActiveTab] = useState<MobileTabId>('home');
@@ -233,73 +238,91 @@ export const MobileTvView: React.FC = () => {
       style={{ backgroundColor: theme.layerColor, color: theme.textColor }}
       className="flex h-full w-full flex-col justify-between overflow-hidden"
     >
-      {/* Top Interactive Dynamic Island Notch */}
-      <header
-        className={`flex w-full flex-col items-center ${
-          isTV ? 'px-12 pt-8 pb-4' : isTablet ? 'px-8 pt-6 pb-3' : 'px-4 pt-5 pb-2'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            stopPulse();
-            setNotchOpen((v) => !v);
-          }}
-          style={{ backgroundColor: theme.cardColor }}
-          className={`visio-spring relative flex items-center justify-between gap-4 overflow-hidden rounded-full border border-white/15 px-5 shadow-[0_14px_38px_rgba(0,0,0,0.65)] outline-none focus-visible:ring-2 focus-visible:ring-[#35D6C5] ${pulseClass} ${
-            isTV ? 'h-16 min-w-[340px]' : isTablet ? 'h-13 min-w-[260px]' : 'h-12 min-w-[220px]'
+      {/* Top Interactive Dynamic Island Notch (or compact floating header when inside floating popup) */}
+      {isFloatingPopup ? (
+        <header className="flex w-full items-center justify-between border-b border-white/10 px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <VisioEyesLogo eyeStyle={eyeStyle} heightPx={24} animated gaze={eyeGaze} />
+            <span className="text-xs font-bold tracking-[0.18em]">VISIO</span>
+            <span className="text-[11px] tabular-nums opacity-55">{clock}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.VisioAndroid?.closeFloatingPanel?.()}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20"
+            title="Cerrar ventana flotante"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+      ) : (
+        <header
+          className={`flex w-full flex-col items-center ${
+            isTV ? 'px-12 pt-8 pb-4' : isTablet ? 'px-8 pt-6 pb-3' : 'px-4 pt-5 pb-2'
           }`}
         >
-          {notifPulse !== 'none' && (
-            <div className="visio-notif-prism-bar pointer-events-none absolute inset-x-0 top-0 h-[3px]" />
-          )}
-
-          <div className="flex items-center gap-2 text-xs opacity-70">
-            {isTV ? (
-              <Tv className="h-4 w-4" style={{ color: theme.accentColor }} />
-            ) : isTablet ? (
-              <Tablet className="h-4 w-4" style={{ color: theme.accentColor }} />
-            ) : (
-              <Smartphone className="h-4 w-4" style={{ color: theme.accentColor }} />
-            )}
-            <span className="font-semibold tracking-wider">VISIO</span>
-          </div>
-
-          <VisioEyesLogo
-            eyeStyle={eyeStyle}
-            heightPx={isTV ? 48 : isTablet ? 38 : 34}
-            animated
-            gaze={eyeGaze}
-          />
-
-          <div className="flex items-center gap-2">
-            {media.isPlaying ? (
-              <EqualizerBars active compact />
-            ) : (
-              <span className="text-xs font-semibold tabular-nums opacity-75">{clock}</span>
-            )}
-          </div>
-        </button>
-
-        {/* Ephemeral banner when collapsed */}
-        {!notchOpen && banner && (
-          <div
+          <button
+            type="button"
             onClick={() => {
               stopPulse();
-              setNotchOpen(true);
-              if (banner.kind === 'notification') setActiveTab('notifications');
+              setNotchOpen((v) => !v);
             }}
             style={{ backgroundColor: theme.cardColor }}
-            className="mt-3 flex max-w-md cursor-pointer items-center gap-3 rounded-2xl border border-white/15 px-4 py-2.5 shadow-xl visio-fade-up"
+            className={`visio-spring relative flex items-center justify-between gap-4 overflow-hidden rounded-full border border-white/15 px-5 shadow-[0_14px_38px_rgba(0,0,0,0.65)] outline-none focus-visible:ring-2 focus-visible:ring-[#35D6C5] ${pulseClass} ${
+              isTV ? 'h-16 min-w-[340px]' : isTablet ? 'h-13 min-w-[260px]' : 'h-12 min-w-[220px]'
+            }`}
           >
-            <Bell className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold">{banner.title}</p>
-              <p className="truncate text-[11px] opacity-65">{banner.subtitle}</p>
+            {notifPulse !== 'none' && (
+              <div className="visio-notif-prism-bar pointer-events-none absolute inset-x-0 top-0 h-[3px]" />
+            )}
+
+            <div className="flex items-center gap-2 text-xs opacity-70">
+              {isTV ? (
+                <Tv className="h-4 w-4" style={{ color: theme.accentColor }} />
+              ) : isTablet ? (
+                <Tablet className="h-4 w-4" style={{ color: theme.accentColor }} />
+              ) : (
+                <Smartphone className="h-4 w-4" style={{ color: theme.accentColor }} />
+              )}
+              <span className="font-semibold tracking-wider">VISIO</span>
             </div>
-          </div>
-        )}
-      </header>
+
+            <VisioEyesLogo
+              eyeStyle={eyeStyle}
+              heightPx={isTV ? 48 : isTablet ? 38 : 34}
+              animated
+              gaze={eyeGaze}
+            />
+
+            <div className="flex items-center gap-2">
+              {media.isPlaying ? (
+                <EqualizerBars active compact />
+              ) : (
+                <span className="text-xs font-semibold tabular-nums opacity-75">{clock}</span>
+              )}
+            </div>
+          </button>
+
+          {/* Ephemeral banner when collapsed */}
+          {!notchOpen && banner && (
+            <div
+              onClick={() => {
+                stopPulse();
+                setNotchOpen(true);
+                if (banner.kind === 'notification') setActiveTab('notifications');
+              }}
+              style={{ backgroundColor: theme.cardColor }}
+              className="mt-3 flex max-w-md cursor-pointer items-center gap-3 rounded-2xl border border-white/15 px-4 py-2.5 shadow-xl visio-fade-up"
+            >
+              <Bell className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold">{banner.title}</p>
+                <p className="truncate text-[11px] opacity-65">{banner.subtitle}</p>
+              </div>
+            </div>
+          )}
+        </header>
+      )}
 
       {/* Main Responsive Content */}
       <main
