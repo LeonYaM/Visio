@@ -6,15 +6,6 @@ dist/
 dist-electron/
 release/*
 !release/VISIO-Setup-*.exe
-!release/VISIO-Android-*.apk
-
-# Android build intermediates
-android-app/.gradle/
-android-app/build/
-android-app/app/build/
-android-app/local.properties
-android-app/app/src/main/assets/www/
-*.jks
 
 # Logs & OS files
 *.log

@@ -5,7 +5,8 @@
 ## Descarga directa (v1.5.0)
 
 - **Windows 10 / 11 (x64):** [Descargar VISIO-Setup-1.5.0.exe (Instalador personalizado)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Setup-1.5.0.exe)
-- **Android 13, 14, 15, 16 y Android TV:** [Descargar VISIO-Android-1.5.0.apk (Barra superior + Notch flotante)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Android-1.5.0.apk)
+
+> La versión para **Android y Android TV** ahora se gestiona en su propio proyecto independiente: `Visio-APK`.
 
 ## Características Principales
 
