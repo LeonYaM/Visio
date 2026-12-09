@@ -13,12 +13,14 @@ export type AndroidDeviceType = 'phone' | 'tablet' | 'tv';
 
 export interface AndroidOverlayConfig {
   notchEnabled: boolean;
+  replaceStatusBar: boolean;
   autoStart: boolean;
   xPct: number;
   yPct: number;
   widthDp: number;
   heightDp: number;
   canDrawOverlays: boolean;
+  hasNotificationAccess: boolean;
 }
 
 interface NativeAndroidBridge {
@@ -34,8 +36,11 @@ interface NativeAndroidBridge {
   copyText?: (text: string) => boolean;
   canDrawOverlays?: () => boolean;
   requestOverlayPermission?: () => void;
+  requestNotificationAccess?: () => void;
+  getSystemNotificationsJson?: () => string;
   getOverlayConfigJson?: () => string;
   setOverlayEnabled?: (enabled: boolean) => boolean;
+  setReplaceStatusBar?: (enabled: boolean) => boolean;
   setAutoStart?: (enabled: boolean) => boolean;
   setOverlayPosition?: (xPct: number, yPct: number, widthDp: number, heightDp: number) => boolean;
   syncOverlayAppearance?: (eyeStyle: string, layerColor: string, textColor: string, accentColor: string) => void;
@@ -51,12 +56,14 @@ export function getAndroidOverlayConfig(): AndroidOverlayConfig {
       const parsed = JSON.parse(raw);
       return {
         notchEnabled: Boolean(parsed.notchEnabled ?? true),
+        replaceStatusBar: Boolean(parsed.replaceStatusBar ?? true),
         autoStart: Boolean(parsed.autoStart ?? true),
         xPct: Number(parsed.xPct ?? 50),
         yPct: Number(parsed.yPct ?? 2),
         widthDp: Number(parsed.widthDp ?? 168),
         heightDp: Number(parsed.heightDp ?? 38),
         canDrawOverlays: Boolean(parsed.canDrawOverlays ?? false),
+        hasNotificationAccess: Boolean(parsed.hasNotificationAccess ?? false),
       };
     }
   } catch {
@@ -64,12 +71,14 @@ export function getAndroidOverlayConfig(): AndroidOverlayConfig {
   }
   return {
     notchEnabled: true,
+    replaceStatusBar: true,
     autoStart: true,
     xPct: 50,
     yPct: 2,
     widthDp: 168,
     heightDp: 38,
     canDrawOverlays: false,
+    hasNotificationAccess: false,
   };
 }
 
@@ -313,11 +322,32 @@ export function installAndroidVisioAPI(): void {
     };
   };
 
-  // Poll Android system info and clipboard periodically
+  // Poll Android system info, notifications and clipboard periodically
   let lastClipText = '';
+  const readAndroidNotifs = (): VisioNotification[] => {
+    try {
+      const raw = window.VisioAndroid?.getSystemNotificationsJson?.();
+      if (raw) {
+        const parsed = JSON.parse(raw) as VisioNotification[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return notifications;
+  };
+
   setInterval(() => {
     const info = readSystemInfo();
     systemSubs.forEach((cb) => cb(info));
+
+    const liveNotifs = readAndroidNotifs();
+    if (liveNotifs !== notifications) {
+      notifications = liveNotifs;
+      notifSubs.forEach((cb) => cb({ items: notifications, accessStatus: 'Allowed' }));
+    }
 
     if (settings.clipboard.enabled && settings.clipboard.historyEnabled) {
       const txt = window.VisioAndroid?.getClipboardText?.() || '';

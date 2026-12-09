@@ -309,16 +309,42 @@ public class VisioAndroidBridge {
             SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
             JSONObject o = new JSONObject();
             o.put("notchEnabled", p.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true));
+            o.put("replaceStatusBar", p.getBoolean(VisioOverlayService.KEY_REPLACE_STATUS_BAR, true));
             o.put("autoStart", p.getBoolean(VisioOverlayService.KEY_AUTO_START, true));
             o.put("xPct", p.getInt(VisioOverlayService.KEY_X_PCT, 50));
             o.put("yPct", p.getInt(VisioOverlayService.KEY_Y_PCT, 2));
             o.put("widthDp", p.getInt(VisioOverlayService.KEY_WIDTH_DP, 168));
             o.put("heightDp", p.getInt(VisioOverlayService.KEY_HEIGHT_DP, 38));
             o.put("canDrawOverlays", Settings.canDrawOverlays(ctx));
+            o.put("hasNotificationAccess", VisioNotificationListenerService.isNotificationAccessEnabled(ctx));
             return o.toString();
         } catch (Exception e) {
             return "{}";
         }
+    }
+
+    @JavascriptInterface
+    public boolean setReplaceStatusBar(boolean enabled) {
+        SharedPreferences p = ctx.getSharedPreferences(VisioOverlayService.PREFS_NAME, Context.MODE_PRIVATE);
+        p.edit().putBoolean(VisioOverlayService.KEY_REPLACE_STATUS_BAR, enabled).apply();
+        if (p.getBoolean(VisioOverlayService.KEY_NOTCH_ENABLED, true) && Settings.canDrawOverlays(ctx)) {
+            MainActivity.startOrUpdateOverlayService(ctx, VisioOverlayService.ACTION_UPDATE);
+        }
+        return true;
+    }
+
+    @JavascriptInterface
+    public void requestNotificationAccess() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Exception ignored) { }
+    }
+
+    @JavascriptInterface
+    public String getSystemNotificationsJson() {
+        return VisioNotificationListenerService.getNotificationsJson();
     }
 
     @JavascriptInterface

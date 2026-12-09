@@ -206,6 +206,11 @@ export const MobileTvView: React.FC = () => {
     setOverlayCfg((cur) => ({ ...cur, autoStart: enabled }));
   };
 
+  const toggleReplaceStatusBar = (enabled: boolean) => {
+    window.VisioAndroid?.setReplaceStatusBar?.(enabled);
+    setOverlayCfg((cur) => ({ ...cur, replaceStatusBar: enabled }));
+  };
+
   const dockButtons: Array<{
     id: MobileTabId;
     label: string;
@@ -374,9 +379,9 @@ export const MobileTvView: React.FC = () => {
             {activeTab === 'settings' && (
               <div className="space-y-4 visio-fade-up">
                 <div>
-                  <h2 className="text-base font-semibold">Configuración de Notch Flotante</h2>
+                  <h2 className="text-base font-semibold">Configuración de Barra Superior y Notch · v1.1.0</h2>
                   <p className="mt-0.5 text-xs opacity-60">
-                    Activa el Notch flotante para que siga visible en tu escritorio aunque cierres esta ventana, e inicie con Android.
+                    Reemplaza la barra superior de Android 14+ con batería, cobertura, reloj y notificaciones, o usa el Notch flotante en cualquier parte del escritorio.
                   </p>
                 </div>
 
@@ -409,7 +414,36 @@ export const MobileTvView: React.FC = () => {
                   </div>
                 )}
 
-                {/* Toggles: Notch Flotante + Inicio con Android */}
+                {/* Notification Listener permission banner */}
+                {!overlayCfg.hasNotificationAccess && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5"
+                    style={{
+                      backgroundColor: `${theme.accentColor}14`,
+                      borderColor: `${theme.accentColor}50`,
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Bell className="h-5 w-5 shrink-0" style={{ color: theme.accentColor }} />
+                      <div>
+                        <p className="text-xs font-semibold">Acceso a notificaciones del sistema</p>
+                        <p className="text-[11px] opacity-70">
+                          Activa VISIO para mostrar tus notificaciones reales en la barra superior y en Alertas.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => window.VisioAndroid?.requestNotificationAccess?.()}
+                      style={{ backgroundColor: theme.accentColor }}
+                      className="rounded-xl px-3 py-1.5 text-xs font-semibold text-[#090A0D]"
+                    >
+                      Permitir notificaciones
+                    </button>
+                  </div>
+                )}
+
+                {/* Toggles: Notch Flotante + Reemplazar Barra Superior + Inicio con Android */}
                 <div className="space-y-2.5">
                   <div
                     style={{ backgroundColor: theme.cardColor }}
@@ -435,6 +469,35 @@ export const MobileTvView: React.FC = () => {
                       <span
                         className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
                           overlayCfg.notchEnabled ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <div
+                    style={{ backgroundColor: theme.cardColor }}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-3.5"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Smartphone className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+                      <div>
+                        <p className="text-xs font-semibold">Reemplazar barra superior del sistema</p>
+                        <p className="text-[11px] opacity-60">
+                          Cubre la barra superior con reloj, notificaciones, cobertura, Wi-Fi, Bluetooth, batería y ojos VISIO (Android 14+).
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleReplaceStatusBar(!overlayCfg.replaceStatusBar)}
+                      className="relative h-6 w-11 shrink-0 rounded-full transition-colors"
+                      style={{
+                        backgroundColor: overlayCfg.replaceStatusBar ? theme.accentColor : '#292D35',
+                      }}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                          overlayCfg.replaceStatusBar ? 'translate-x-5' : 'translate-x-0'
                         }`}
                       />
                     </button>

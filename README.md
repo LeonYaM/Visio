@@ -2,10 +2,10 @@
 
 **VISIO** es una aplicación de escritorio para Windows 10 y Windows 11 que incorpora una cápsula interactiva, minimalista y flotante tipo *Dynamic Island* en la parte superior central de la pantalla.
 
-## Descarga directa
+## Descarga directa (v1.1.0)
 
-- **Windows 10 / 11 (x64):** [Descargar VISIO-Setup-1.0.0.exe (Instalador personalizado)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Setup-1.0.0.exe)
-- **Android y Android TV:** [Descargar VISIO-Android-1.0.0.apk (Móvil, Tablet y TV)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Android-1.0.0.apk)
+- **Windows 10 / 11 (x64):** [Descargar VISIO-Setup-1.1.0.exe (Instalador personalizado)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Setup-1.1.0.exe)
+- **Android 14+ y Android TV:** [Descargar VISIO-Android-1.1.0.apk (Barra superior + Notch flotante)](https://github.com/LeonYaM/Visio/raw/main/release/VISIO-Android-1.1.0.apk)
 
 ## Características Principales
 
