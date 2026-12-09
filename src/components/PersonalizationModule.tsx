@@ -1,7 +1,7 @@
 import React from 'react';
-import { Check, Eye, LayoutGrid, Palette } from 'lucide-react';
+import { Car, Check, Eye, LayoutGrid, Palette } from 'lucide-react';
 import { DockItemId, EyeStyleId, ThemeSettings, VisioSettings } from '../types';
-import { EYE_STYLE_OPTIONS, VisioEyesLogo } from './VisioEyesLogo';
+import { CAR_BADGE_OPTIONS, EYE_STYLE_OPTIONS, VisioEyesLogo } from './VisioEyesLogo';
 
 export interface ThemePreset {
   id: string;
@@ -74,6 +74,39 @@ export const THEME_PRESETS: ThemePreset[] = [
       textColor: '#111827',
       cardColor: '#FFFFFF',
       accentColor: '#2563EB',
+    },
+  },
+  {
+    id: 'cyber-neon',
+    name: 'Cyber Neón',
+    theme: {
+      presetId: 'cyber-neon',
+      layerColor: '#080714',
+      textColor: '#F8FAFC',
+      cardColor: '#14122B',
+      accentColor: '#EC4899',
+    },
+  },
+  {
+    id: 'crimson-sport',
+    name: 'Carmesí Sport',
+    theme: {
+      presetId: 'crimson-sport',
+      layerColor: '#0C090A',
+      textColor: '#FFF1F2',
+      cardColor: '#1C1316',
+      accentColor: '#EF4444',
+    },
+  },
+  {
+    id: 'arctic-ocean',
+    name: 'Océano Ártico',
+    theme: {
+      presetId: 'arctic-ocean',
+      layerColor: '#07131B',
+      textColor: '#F0F9FF',
+      cardColor: '#0F2432',
+      accentColor: '#06B6D4',
     },
   },
 ];
@@ -160,6 +193,46 @@ export const PersonalizationModule: React.FC<PersonalizationModuleProps> = ({
                 title={`${opt.name} — ${opt.description}`}
               >
                 <VisioEyesLogo eyeStyle={opt.id} size={compact ? 'xs' : 'sm'} animated />
+                <span className="w-full truncate text-[9.5px] font-medium leading-tight opacity-85">
+                  {opt.name}
+                </span>
+                {active && (
+                  <span
+                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[#090A0D]"
+                    style={{ backgroundColor: theme.accentColor }}
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3]" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 1B. Insignias de Autos (6 opciones para reemplazar los ojos) */}
+      <div>
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold opacity-90">
+          <Car className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+          <span>Insignias de autos (reemplaza los ojos en el Notch)</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {CAR_BADGE_OPTIONS.map((opt) => {
+            const active = eyeStyle === opt.id;
+            return (
+              <button
+                key={opt.id}
+                onClick={() => setEyeStyle(opt.id)}
+                style={{
+                  backgroundColor: theme.cardColor,
+                  borderColor: active ? theme.accentColor : 'rgba(255,255,255,0.1)',
+                }}
+                className={`group relative flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition hover:scale-[1.03] ${
+                  active ? 'ring-1' : ''
+                }`}
+                title={`${opt.name} — ${opt.description}`}
+              >
+                <VisioEyesLogo eyeStyle={opt.id} size={compact ? 'xs' : 'sm'} animated={false} />
                 <span className="w-full truncate text-[9.5px] font-medium leading-tight opacity-85">
                   {opt.name}
                 </span>

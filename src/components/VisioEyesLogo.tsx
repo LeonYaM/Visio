@@ -4,7 +4,7 @@ import { EyeStyleId } from '../types';
 export interface EyeOptionMeta {
   id: EyeStyleId;
   name: string;
-  category: 'VISIO' | 'Humano' | 'Reptil' | 'Felino' | 'Águila';
+  category: 'VISIO' | 'Humano' | 'Reptil' | 'Felino' | 'Águila' | 'Auto';
   description: string;
 }
 
@@ -19,6 +19,15 @@ export const EYE_STYLE_OPTIONS: EyeOptionMeta[] = [
   { id: 'reptile-crimson', name: 'Reptil Dragón', category: 'Reptil', description: 'Mirada volcánica carmesí' },
   { id: 'feline-gold', name: 'Felino Dorado', category: 'Felino', description: 'Ojos almendrados de pantera' },
   { id: 'eagle-fierce', name: 'Águila Real', category: 'Águila', description: 'Mirada penetrante de rapaz' },
+];
+
+export const CAR_BADGE_OPTIONS: EyeOptionMeta[] = [
+  { id: 'car-audi', name: 'Cuatro Aros', category: 'Auto', description: 'Insignia de cuatro aros cromados' },
+  { id: 'car-bmw', name: 'Hélice Azul', category: 'Auto', description: 'Emblema deportivo azul y blanco' },
+  { id: 'car-mercedes', name: 'Estrella 3P', category: 'Auto', description: 'Estrella de tres puntas plateada' },
+  { id: 'car-tesla', name: 'Escudo T', category: 'Auto', description: 'Emblema eléctrico futurista' },
+  { id: 'car-ferrari', name: 'Escudo Racing', category: 'Auto', description: 'Escudo amarillo deportivo tricolor' },
+  { id: 'car-lamborghini', name: 'Escudo Toro', category: 'Auto', description: 'Escudo dorado y negro de superdeportivo' },
 ];
 
 interface VisioEyesLogoProps {
@@ -242,6 +251,95 @@ export const VisioEyesLogo: React.FC<VisioEyesLogoProps> = ({
               </g>
             </g>
           </g>
+        </>
+      );
+    }
+
+    // 11-16. Car Emblems / Badges
+    if (eyeStyle === 'car-audi') {
+      return (
+        <>
+          <defs>
+            <linearGradient id={`ca-${uid}`} x1="10" y1="15" x2="110" y2="55" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#F8FAFC" />
+              <stop offset="50%" stopColor="#94A3B8" />
+              <stop offset="100%" stopColor="#E2E8F0" />
+            </linearGradient>
+          </defs>
+          <g stroke={`url(#ca-${uid})`} strokeWidth="4.2" fill="none">
+            <circle cx="29" cy="35" r="14.5" />
+            <circle cx="49.5" cy="35" r="14.5" />
+            <circle cx="70.5" cy="35" r="14.5" />
+            <circle cx="91" cy="35" r="14.5" />
+          </g>
+        </>
+      );
+    }
+
+    if (eyeStyle === 'car-bmw') {
+      return (
+        <>
+          <circle cx="60" cy="35" r="24" fill="#0B0D12" stroke="#CBD5E1" strokeWidth="3" />
+          <circle cx="60" cy="35" r="17" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.5" />
+          <path d="M60 35 L60 18 A17 17 0 0 0 43 35 Z" fill="#1D9BF0" />
+          <path d="M60 35 L77 35 A17 17 0 0 1 60 52 Z" fill="#1D9BF0" />
+          <line x1="43" y1="35" x2="77" y2="35" stroke="#0B0D12" strokeWidth="1.6" />
+          <line x1="60" y1="18" x2="60" y2="52" stroke="#0B0D12" strokeWidth="1.6" />
+        </>
+      );
+    }
+
+    if (eyeStyle === 'car-mercedes') {
+      return (
+        <>
+          <defs>
+            <linearGradient id={`cm-${uid}`} x1="36" y1="11" x2="84" y2="59" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FFFFFF" />
+              <stop offset="55%" stopColor="#94A3B8" />
+              <stop offset="100%" stopColor="#E2E8F0" />
+            </linearGradient>
+          </defs>
+          <circle cx="60" cy="35" r="24" fill="#090A0D" stroke={`url(#cm-${uid})`} strokeWidth="3.2" />
+          <polygon points="60,12 63.5,32.5 81,46 60,38.5 39,46 56.5,32.5" fill={`url(#cm-${uid})`} />
+        </>
+      );
+    }
+
+    if (eyeStyle === 'car-tesla') {
+      return (
+        <>
+          <path d="M34 17 Q60 10 86 17 L83 22 Q60 16 37 22 Z" fill="#EF4444" />
+          <path d="M40 24 Q60 19 80 24 L74 29 Q66 26 63.5 29 L60 57 L56.5 29 Q54 26 46 29 Z" fill="#EF4444" />
+        </>
+      );
+    }
+
+    if (eyeStyle === 'car-ferrari') {
+      return (
+        <>
+          <path d="M41 12 H79 V39 C79 51 60 60 60 60 C60 60 41 51 41 39 Z" fill="#FACC15" stroke="#18181B" strokeWidth="2.5" />
+          <rect x="43" y="13.5" width="34" height="3.2" fill="#16A34A" />
+          <rect x="43" y="16.7" width="34" height="2.8" fill="#FFFFFF" />
+          <rect x="43" y="19.5" width="34" height="3.2" fill="#DC2626" />
+          {/* Stylized prancing racing silhouette */}
+          <path d="M55 48 L57 38 L52 34 L56 27 L63 26 L66 31 L62 35 L66 44 L62 49 L59 42 Z" fill="#090A0D" />
+        </>
+      );
+    }
+
+    if (eyeStyle === 'car-lamborghini') {
+      return (
+        <>
+          <defs>
+            <linearGradient id={`clm-${uid}`} x1="40" y1="10" x2="80" y2="60" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FDE047" />
+              <stop offset="100%" stopColor="#B45309" />
+            </linearGradient>
+          </defs>
+          <path d="M40 13 L60 10 L80 13 L77 42 L60 59 L43 42 Z" fill="#090A0D" stroke={`url(#clm-${uid})`} strokeWidth="2.8" />
+          {/* Stylized golden bull horns & crest */}
+          <path d="M49 26 Q54 34 60 32 Q66 34 71 26 Q68 38 60 46 Q52 38 49 26 Z" fill={`url(#clm-${uid})`} />
+          <path d="M48 24 Q52 29 56 28 M72 24 Q68 29 64 28" stroke="#FEF08A" strokeWidth="2.2" strokeLinecap="round" fill="none" />
         </>
       );
     }

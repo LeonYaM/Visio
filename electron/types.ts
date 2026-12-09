@@ -26,7 +26,13 @@ export type EyeStyleId =
   | 'reptile-emerald'
   | 'reptile-crimson'
   | 'feline-gold'
-  | 'eagle-fierce';
+  | 'eagle-fierce'
+  | 'car-audi'
+  | 'car-bmw'
+  | 'car-mercedes'
+  | 'car-tesla'
+  | 'car-ferrari'
+  | 'car-lamborghini';
 
 export interface ThemeSettings {
   presetId: string;

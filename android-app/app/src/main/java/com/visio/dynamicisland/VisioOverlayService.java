@@ -519,6 +519,10 @@ public class VisioOverlayService extends Service {
         }
 
         private void drawEyePair(Canvas canvas, float lx, float rx, float cy, float eyeH, float fullH, float gazeX) {
+            if (eyeStyle.startsWith("car-")) {
+                drawCarBadge(canvas, (lx + rx) / 2f, cy, fullH - 8f);
+                return;
+            }
             if (eyeStyle.startsWith("human-")) {
                 int iris = Color.parseColor("#3B82F6");
                 if (eyeStyle.equals("human-green")) iris = Color.parseColor("#10B981");
@@ -592,6 +596,106 @@ public class VisioOverlayService extends Service {
                     canvas.drawRoundRect(cx - r, cy - eyeH / 2f, cx + r, cy + eyeH / 2f, r, r, eyePaint);
                     canvas.drawCircle(cx + gazeX + r * 0.22f, cy - eyeH * 0.16f, Math.max(2f, fullH * 0.075f), glintPaint);
                 }
+            }
+        }
+
+        private void drawCarBadge(Canvas canvas, float cx, float cy, float size) {
+            float r = size * 0.46f;
+            eyePaint.setShader(null);
+            if ("car-audi".equals(eyeStyle)) {
+                float ringR = size * 0.28f;
+                float step = ringR * 1.45f;
+                float startX = cx - step * 1.5f;
+                Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ringPaint.setStyle(Paint.Style.STROKE);
+                ringPaint.setStrokeWidth(Math.max(2f, size * 0.085f));
+                ringPaint.setColor(Color.parseColor("#E2E8F0"));
+                for (int i = 0; i < 4; i++) {
+                    canvas.drawCircle(startX + i * step, cy, ringR, ringPaint);
+                }
+            } else if ("car-bmw".equals(eyeStyle)) {
+                eyePaint.setColor(Color.parseColor("#0B0D12"));
+                canvas.drawCircle(cx, cy, r, eyePaint);
+                Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+                rim.setStyle(Paint.Style.STROKE);
+                rim.setStrokeWidth(Math.max(1.8f, size * 0.06f));
+                rim.setColor(Color.parseColor("#CBD5E1"));
+                canvas.drawCircle(cx, cy, r, rim);
+                float ir = r * 0.72f;
+                RectF oval = new RectF(cx - ir, cy - ir, cx + ir, cy + ir);
+                eyePaint.setColor(Color.WHITE);
+                canvas.drawCircle(cx, cy, ir, eyePaint);
+                eyePaint.setColor(Color.parseColor("#1D9BF0"));
+                canvas.drawArc(oval, 180, 90, true, eyePaint);
+                canvas.drawArc(oval, 0, 90, true, eyePaint);
+            } else if ("car-mercedes".equals(eyeStyle)) {
+                Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+                rim.setStyle(Paint.Style.STROKE);
+                rim.setStrokeWidth(Math.max(2f, size * 0.07f));
+                rim.setColor(Color.parseColor("#E2E8F0"));
+                canvas.drawCircle(cx, cy, r, rim);
+                eyePaint.setColor(Color.parseColor("#E2E8F0"));
+                Path star = new Path();
+                star.moveTo(cx, cy - r * 0.92f);
+                star.lineTo(cx + r * 0.14f, cy - r * 0.1f);
+                star.lineTo(cx + r * 0.82f, cy + r * 0.45f);
+                star.lineTo(cx, cy + r * 0.14f);
+                star.lineTo(cx - r * 0.82f, cy + r * 0.45f);
+                star.lineTo(cx - r * 0.14f, cy - r * 0.1f);
+                star.close();
+                canvas.drawPath(star, eyePaint);
+            } else if ("car-tesla".equals(eyeStyle)) {
+                eyePaint.setColor(Color.parseColor("#EF4444"));
+                Path t = new Path();
+                t.moveTo(cx - r * 0.9f, cy - r * 0.55f);
+                t.quadTo(cx, cy - r * 0.85f, cx + r * 0.9f, cy - r * 0.55f);
+                t.lineTo(cx + r * 0.72f, cy - r * 0.3f);
+                t.quadTo(cx, cy - r * 0.52f, cx - r * 0.72f, cy - r * 0.3f);
+                t.close();
+                canvas.drawPath(t, eyePaint);
+                Path stem = new Path();
+                stem.moveTo(cx - r * 0.58f, cy - r * 0.25f);
+                stem.lineTo(cx + r * 0.58f, cy - r * 0.25f);
+                stem.lineTo(cx + r * 0.14f, cy - r * 0.05f);
+                stem.lineTo(cx, cy + r * 0.92f);
+                stem.lineTo(cx - r * 0.14f, cy - r * 0.05f);
+                stem.close();
+                canvas.drawPath(stem, eyePaint);
+            } else if ("car-ferrari".equals(eyeStyle)) {
+                Path shield = new Path();
+                shield.moveTo(cx - r * 0.75f, cy - r * 0.88f);
+                shield.lineTo(cx + r * 0.75f, cy - r * 0.88f);
+                shield.lineTo(cx + r * 0.75f, cy + r * 0.18f);
+                shield.quadTo(cx + r * 0.75f, cy + r * 0.72f, cx, cy + r * 0.96f);
+                shield.quadTo(cx - r * 0.75f, cy + r * 0.72f, cx - r * 0.75f, cy + r * 0.18f);
+                shield.close();
+                eyePaint.setColor(Color.parseColor("#FACC15"));
+                canvas.drawPath(shield, eyePaint);
+                eyePaint.setColor(Color.parseColor("#16A34A"));
+                canvas.drawRect(cx - r * 0.7f, cy - r * 0.84f, cx + r * 0.7f, cy - r * 0.68f, eyePaint);
+                eyePaint.setColor(Color.parseColor("#DC2626"));
+                canvas.drawRect(cx - r * 0.7f, cy - r * 0.56f, cx + r * 0.7f, cy - r * 0.42f, eyePaint);
+                pupilPaint.setColor(Color.BLACK);
+                canvas.drawCircle(cx, cy + r * 0.12f, r * 0.28f, pupilPaint);
+            } else {
+                // car-lamborghini
+                Path crest = new Path();
+                crest.moveTo(cx - r * 0.78f, cy - r * 0.78f);
+                crest.lineTo(cx, cy - r * 0.94f);
+                crest.lineTo(cx + r * 0.78f, cy - r * 0.78f);
+                crest.lineTo(cx + r * 0.66f, cy + r * 0.34f);
+                crest.lineTo(cx, cy + r * 0.96f);
+                crest.lineTo(cx - r * 0.66f, cy + r * 0.34f);
+                crest.close();
+                eyePaint.setColor(Color.parseColor("#090A0D"));
+                canvas.drawPath(crest, eyePaint);
+                Paint gold = new Paint(Paint.ANTI_ALIAS_FLAG);
+                gold.setStyle(Paint.Style.STROKE);
+                gold.setStrokeWidth(Math.max(2f, size * 0.07f));
+                gold.setColor(Color.parseColor("#FACC15"));
+                canvas.drawPath(crest, gold);
+                eyePaint.setColor(Color.parseColor("#FACC15"));
+                canvas.drawCircle(cx, cy + r * 0.05f, r * 0.32f, eyePaint);
             }
         }
     }
