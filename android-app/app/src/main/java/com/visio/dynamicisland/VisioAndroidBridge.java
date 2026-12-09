@@ -343,6 +343,18 @@ public class VisioAndroidBridge {
     }
 
     @JavascriptInterface
+    public void openAppDetailsSettings() {
+        try {
+            Intent intent = new Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + ctx.getPackageName())
+            );
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(intent);
+        } catch (Exception ignored) { }
+    }
+
+    @JavascriptInterface
     public String getSystemNotificationsJson() {
         return VisioNotificationListenerService.getNotificationsJson();
     }

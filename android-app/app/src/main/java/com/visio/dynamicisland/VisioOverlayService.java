@@ -27,6 +27,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
@@ -129,13 +130,13 @@ public class VisioOverlayService extends Service {
         String action = intent != null ? intent.getAction() : ACTION_START;
         if (ACTION_STOP.equals(action)) {
             removeOverlay();
-            stopForeground(true);
+            stopForeground(Service.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
 
         if (!Settings.canDrawOverlays(this)) {
-            stopForeground(true);
+            stopForeground(Service.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -203,7 +204,9 @@ public class VisioOverlayService extends Service {
                 PixelFormat.TRANSLUCENT
         );
         layoutParams.gravity = Gravity.TOP | Gravity.START;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
@@ -277,6 +280,15 @@ public class VisioOverlayService extends Service {
             handler.post(animTick);
             handler.post(statusTick);
         } catch (Exception ignored) { }
+    }
+
+    private int[] getScreenBoundsPx() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && windowManager != null) {
+            Rect b = windowManager.getCurrentWindowMetrics().getBounds();
+            return new int[]{b.width(), b.height()};
+        }
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        return new int[]{dm.widthPixels, dm.heightPixels};
     }
 
     private int getSystemStatusBarHeightPx() {
@@ -360,16 +372,17 @@ public class VisioOverlayService extends Service {
         String accentColor = prefs.getString(KEY_ACCENT_COLOR, "#438AFF");
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
+        int[] scr = getScreenBoundsPx();
         if (replaceStatusBarMode) {
-            layoutParams.width = dm.widthPixels;
+            layoutParams.width = scr[0];
             layoutParams.height = getSystemStatusBarHeightPx();
             layoutParams.x = 0;
             layoutParams.y = 0;
         } else {
             int wPx = Math.round(wDp * dm.density);
             int hPx = Math.round(hDp * dm.density);
-            int maxX = Math.max(0, dm.widthPixels - wPx);
-            int maxY = Math.max(0, dm.heightPixels - hPx);
+            int maxX = Math.max(0, scr[0] - wPx);
+            int maxY = Math.max(0, scr[1] - hPx);
             layoutParams.width = wPx;
             layoutParams.height = hPx;
             layoutParams.x = Math.round((xPct / 100f) * maxX);

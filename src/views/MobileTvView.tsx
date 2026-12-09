@@ -379,9 +379,9 @@ export const MobileTvView: React.FC = () => {
             {activeTab === 'settings' && (
               <div className="space-y-4 visio-fade-up">
                 <div>
-                  <h2 className="text-base font-semibold">Configuración de Barra Superior y Notch · v1.3.0</h2>
+                  <h2 className="text-base font-semibold">Configuración de Barra Superior y Notch · v1.4.0</h2>
                   <p className="mt-0.5 text-xs opacity-60">
-                    Reemplaza la barra superior de Android 14+ con batería, cobertura, reloj y notificaciones, o usa el Notch flotante en cualquier parte del escritorio.
+                    Compatible con Android 13, 14, 15 y 16 (y Android TV). Reemplaza la barra superior con batería, cobertura, reloj y notificaciones, o usa el Notch flotante en cualquier parte del escritorio.
                   </p>
                 </div>
 
@@ -432,14 +432,24 @@ export const MobileTvView: React.FC = () => {
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => window.VisioAndroid?.requestNotificationAccess?.()}
-                      style={{ backgroundColor: theme.accentColor }}
-                      className="rounded-xl px-3 py-1.5 text-xs font-semibold text-[#090A0D]"
-                    >
-                      Permitir notificaciones
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => window.VisioAndroid?.openAppDetailsSettings?.()}
+                        className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-medium"
+                        title="En Android 13-16 activa primero 'Permitir ajustes restringidos' en Info de la app"
+                      >
+                        Ajustes restringidos
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => window.VisioAndroid?.requestNotificationAccess?.()}
+                        style={{ backgroundColor: theme.accentColor }}
+                        className="rounded-xl px-3 py-1.5 text-xs font-semibold text-[#090A0D]"
+                      >
+                        Permitir notificaciones
+                      </button>
+                    </div>
                   </div>
                 )}
 

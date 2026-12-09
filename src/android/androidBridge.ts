@@ -37,6 +37,7 @@ interface NativeAndroidBridge {
   canDrawOverlays?: () => boolean;
   requestOverlayPermission?: () => void;
   requestNotificationAccess?: () => void;
+  openAppDetailsSettings?: () => void;
   getSystemNotificationsJson?: () => string;
   getOverlayConfigJson?: () => string;
   setOverlayEnabled?: (enabled: boolean) => boolean;
