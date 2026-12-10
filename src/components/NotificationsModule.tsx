@@ -4,6 +4,7 @@ import {
   Bell,
   BellOff,
   CheckCheck,
+  ExternalLink,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -105,10 +106,12 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
             return (
               <div
                 key={n.id}
-                className={`group flex items-start justify-between gap-2.5 rounded-xl border p-2.5 transition ${
+                onClick={() => void window.visioAPI.openNotificationApp(n.appName, n.appUserModelId)}
+                title={`Abrir ${n.appName}`}
+                className={`group flex cursor-pointer items-start justify-between gap-2.5 rounded-xl border p-2.5 transition ${
                   isImportant
-                    ? 'border-[#438AFF]/45 bg-[#438AFF]/10'
-                    : 'border-[#292D35]/75 bg-[#17191F]/75 hover:border-white/15'
+                    ? 'border-[#438AFF]/45 bg-[#438AFF]/10 hover:border-[#438AFF]/80'
+                    : 'border-[#292D35]/75 bg-[#17191F]/75 hover:border-white/25'
                 }`}
               >
                 <div className="min-w-0 flex-1">
@@ -145,13 +148,28 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                   <span className="text-[10px] tabular-nums text-white/40">
                     {formatRelTime(n.timestamp)}
                   </span>
-                  <button
-                    onClick={() => void window.visioAPI.muteApp(n.appName)}
-                    className="rounded-md p-1 text-white/35 opacity-0 transition hover:bg-white/10 hover:text-amber-300 group-hover:opacity-100"
-                    title={`Silenciar notificaciones de ${n.appName}`}
-                  >
-                    <BellOff className="h-3 w-3" />
-                  </button>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void window.visioAPI.openNotificationApp(n.appName, n.appUserModelId);
+                      }}
+                      className="rounded-md p-1 text-white/45 opacity-0 transition hover:bg-white/10 hover:text-[#35D6C5] group-hover:opacity-100"
+                      title={`Abrir ${n.appName}`}
+                    >
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void window.visioAPI.muteApp(n.appName);
+                      }}
+                      className="rounded-md p-1 text-white/35 opacity-0 transition hover:bg-white/10 hover:text-amber-300 group-hover:opacity-100"
+                      title={`Silenciar notificaciones de ${n.appName}`}
+                    >
+                      <BellOff className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

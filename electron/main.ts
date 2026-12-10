@@ -582,6 +582,7 @@ function registerGlobalShortcut(): void {
 
 function pushNotification(input: {
   appName: string;
+  appUserModelId?: string;
   title: string;
   body: string;
   category?: NotificationCategory;
@@ -604,6 +605,7 @@ function pushNotification(input: {
   const item: VisioNotification = {
     id: crypto.randomUUID(),
     appName: input.appName,
+    appUserModelId: input.appUserModelId,
     title: input.title,
     body: input.body,
     category,
@@ -621,6 +623,7 @@ function pushNotification(input: {
       title: item.title,
       subtitle: item.body || item.appName,
       badge: item.appName,
+      appUserModelId: item.appUserModelId,
       priority: item.priority,
       durationMs: Math.max(2000, settings.notifications.displayDurationSec * 1000),
     });
@@ -716,6 +719,7 @@ function startPollingLoops(): void {
     for (const n of res.notifications) {
       pushNotification({
         appName: n.appName,
+        appUserModelId: n.appUserModelId,
         title: n.title,
         body: n.body,
       });
@@ -1053,6 +1057,15 @@ function registerIpcHandlers(): void {
     });
     broadcast('event:settings', updated);
     return updated;
+  });
+
+  ipcMain.handle('notifications:open-app', async (_event, appName: string, appUserModelId?: string) => {
+    if (!appName && !appUserModelId) return false;
+    if (appName.toLowerCase().includes('visio')) {
+      openSettingsWindow();
+      return true;
+    }
+    return bridge.focusOrLaunchApp(appName, appUserModelId);
   });
 
   ipcMain.handle('notifications:test', (_event, priority: NotificationPriority = 'normal') => {

@@ -1,7 +1,13 @@
-import React from 'react';
-import { Car, Check, Eye, LayoutGrid, Palette } from 'lucide-react';
+import React, { useState } from 'react';
+import { Car, Check, Eye, LayoutGrid, Palette, PawPrint, Smile } from 'lucide-react';
 import { DockItemId, EyeStyleId, ThemeSettings, VisioSettings } from '../types';
-import { CAR_BADGE_OPTIONS, EYE_STYLE_OPTIONS, VisioEyesLogo } from './VisioEyesLogo';
+import {
+  ANIMAL_FACE_OPTIONS,
+  CAR_BADGE_OPTIONS,
+  EYE_STYLE_OPTIONS,
+  FACE_EMOTION_OPTIONS,
+  VisioEyesLogo,
+} from './VisioEyesLogo';
 
 export interface ThemePreset {
   id: string;
@@ -132,6 +138,12 @@ export const PersonalizationModule: React.FC<PersonalizationModuleProps> = ({
   onUpdate,
 }) => {
   const { theme, eyeStyle, dockItems } = settings.personalization;
+  const [avatarTab, setAvatarTab] = useState<'eyes' | 'cars' | 'faces' | 'animals'>(() => {
+    if (eyeStyle.startsWith('car-')) return 'cars';
+    if (eyeStyle.startsWith('face-')) return 'faces';
+    if (eyeStyle.startsWith('animal-')) return 'animals';
+    return 'eyes';
+  });
 
   const setTheme = (nextTheme: ThemeSettings) => {
     onUpdate({
@@ -170,14 +182,59 @@ export const PersonalizationModule: React.FC<PersonalizationModuleProps> = ({
         compact ? 'max-h-[215px]' : ''
       }`}
     >
-      {/* 1. Ojos Animados (10 opciones) */}
+      {/* 1. Selector de Avatar del Notch: Ojos, Autos, Caritas y Animalitos */}
       <div>
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold opacity-90">
-          <Eye className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
-          <span>Ojos visibles animados (10 estilos)</span>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-semibold opacity-90">
+            <Eye className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+            <span>Estilo visible en el Notch</span>
+          </div>
+
+          <div
+            style={{ backgroundColor: theme.cardColor }}
+            className="inline-flex items-center gap-1 rounded-full border border-white/10 p-0.5"
+          >
+            {(
+              [
+                { id: 'eyes', label: 'Ojos', icon: Eye },
+                { id: 'cars', label: 'Autos', icon: Car },
+                { id: 'faces', label: 'Caritas', icon: Smile },
+                { id: 'animals', label: 'Animalitos', icon: PawPrint },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const active = avatarTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAvatarTab(t.id)}
+                  style={
+                    active
+                      ? { backgroundColor: theme.accentColor, color: '#090A0D' }
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                    active ? 'shadow-sm' : 'opacity-65 hover:opacity-100'
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  <span>{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className={`grid gap-2 ${compact ? 'grid-cols-5' : 'grid-cols-5'}`}>
-          {EYE_STYLE_OPTIONS.map((opt) => {
+
+        <div className={`grid gap-2 ${avatarTab === 'eyes' ? 'grid-cols-5' : 'grid-cols-3'}`}>
+          {(avatarTab === 'eyes'
+            ? EYE_STYLE_OPTIONS
+            : avatarTab === 'cars'
+              ? CAR_BADGE_OPTIONS
+              : avatarTab === 'faces'
+                ? FACE_EMOTION_OPTIONS
+                : ANIMAL_FACE_OPTIONS
+          ).map((opt) => {
             const active = eyeStyle === opt.id;
             return (
               <button
@@ -193,46 +250,6 @@ export const PersonalizationModule: React.FC<PersonalizationModuleProps> = ({
                 title={`${opt.name} — ${opt.description}`}
               >
                 <VisioEyesLogo eyeStyle={opt.id} size={compact ? 'xs' : 'sm'} animated />
-                <span className="w-full truncate text-[9.5px] font-medium leading-tight opacity-85">
-                  {opt.name}
-                </span>
-                {active && (
-                  <span
-                    className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[#090A0D]"
-                    style={{ backgroundColor: theme.accentColor }}
-                  >
-                    <Check className="h-2.5 w-2.5 stroke-[3]" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 1B. Insignias de Autos (6 opciones para reemplazar los ojos) */}
-      <div>
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold opacity-90">
-          <Car className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
-          <span>Insignias de autos (reemplaza los ojos en el Notch)</span>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {CAR_BADGE_OPTIONS.map((opt) => {
-            const active = eyeStyle === opt.id;
-            return (
-              <button
-                key={opt.id}
-                onClick={() => setEyeStyle(opt.id)}
-                style={{
-                  backgroundColor: theme.cardColor,
-                  borderColor: active ? theme.accentColor : 'rgba(255,255,255,0.1)',
-                }}
-                className={`group relative flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition hover:scale-[1.03] ${
-                  active ? 'ring-1' : ''
-                }`}
-                title={`${opt.name} — ${opt.description}`}
-              >
-                <VisioEyesLogo eyeStyle={opt.id} size={compact ? 'xs' : 'sm'} animated={false} />
                 <span className="w-full truncate text-[9.5px] font-medium leading-tight opacity-85">
                   {opt.name}
                 </span>

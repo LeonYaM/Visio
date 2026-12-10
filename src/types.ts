@@ -32,7 +32,19 @@ export type EyeStyleId =
   | 'car-mercedes'
   | 'car-tesla'
   | 'car-ferrari'
-  | 'car-lamborghini';
+  | 'car-lamborghini'
+  | 'face-happy'
+  | 'face-cool'
+  | 'face-surprised'
+  | 'face-love'
+  | 'face-cheeky'
+  | 'face-sleepy'
+  | 'animal-cat'
+  | 'animal-dog'
+  | 'animal-fox'
+  | 'animal-panda'
+  | 'animal-owl'
+  | 'animal-frog';
 
 export interface ThemeSettings {
   presetId: string;
@@ -162,6 +174,7 @@ export interface SystemInfo {
 export interface VisioNotification {
   id: string;
   appName: string;
+  appUserModelId?: string;
   title: string;
   body: string;
   category: NotificationCategory;
@@ -193,6 +206,7 @@ export interface EphemeralBanner {
   title: string;
   subtitle: string;
   badge?: string;
+  appUserModelId?: string;
   priority?: NotificationPriority;
   durationMs: number;
 }
@@ -228,6 +242,7 @@ export interface VisioAPI {
   clearNotifications: () => Promise<VisioNotification[]>;
   muteApp: (appName: string) => Promise<VisioSettings>;
   unmuteApp: (appName: string) => Promise<VisioSettings>;
+  openNotificationApp: (appName: string, appUserModelId?: string) => Promise<boolean>;
   sendTestNotification: (priority?: 'normal' | 'important') => Promise<void>;
 
   getClipboardItems: () => Promise<ClipboardItem[]>;

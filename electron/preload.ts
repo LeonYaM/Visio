@@ -48,6 +48,7 @@ export interface VisioAPI {
   clearNotifications: () => Promise<VisioNotification[]>;
   muteApp: (appName: string) => Promise<VisioSettings>;
   unmuteApp: (appName: string) => Promise<VisioSettings>;
+  openNotificationApp: (appName: string, appUserModelId?: string) => Promise<boolean>;
   sendTestNotification: (priority?: 'normal' | 'important') => Promise<void>;
 
   // Clipboard
@@ -104,6 +105,7 @@ const api: VisioAPI = {
   clearNotifications: () => ipcRenderer.invoke('notifications:clear'),
   muteApp: (appName) => ipcRenderer.invoke('notifications:mute-app', appName),
   unmuteApp: (appName) => ipcRenderer.invoke('notifications:unmute-app', appName),
+  openNotificationApp: (appName, appUserModelId) => ipcRenderer.invoke('notifications:open-app', appName, appUserModelId),
   sendTestNotification: (priority = 'normal') => ipcRenderer.invoke('notifications:test', priority),
 
   getClipboardItems: () => ipcRenderer.invoke('clipboard:get'),

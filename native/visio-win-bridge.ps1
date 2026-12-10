@@ -144,6 +144,28 @@ namespace VisioNative {
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
 
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        public static bool FocusWindowHandle(long hwndVal) {
+            try {
+                IntPtr hwnd = new IntPtr(hwndVal);
+                if (hwnd == IntPtr.Zero) return false;
+                if (IsIconic(hwnd)) {
+                    ShowWindow(hwnd, 9); // SW_RESTORE
+                } else {
+                    ShowWindow(hwnd, 5); // SW_SHOW
+                }
+                SetForegroundWindow(hwnd);
+                return true;
+            } catch {
+                return false;
+            }
+        }
+
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
@@ -861,6 +883,7 @@ function Poll-WindowsNotifications {
                     if (-not $script:SeenNotifIds.Contains($nid)) {
                         $null = $script:SeenNotifIds.Add($nid)
                         $appName = if ($n.AppInfo -and $n.AppInfo.DisplayInfo) { $n.AppInfo.DisplayInfo.DisplayName } else { "Windows" }
+                        $aumid = if ($n.AppInfo -and $n.AppInfo.AppUserModelId) { $n.AppInfo.AppUserModelId } else { "" }
                         $title = ""
                         $body = ""
                         try {
@@ -883,6 +906,7 @@ function Poll-WindowsNotifications {
                             $items += [ordered]@{
                                 winId = $nid
                                 appName = $appName
+                                appUserModelId = $aumid
                                 title = if ($title) { $title } else { $appName }
                                 body = $body
                                 timestamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
@@ -900,6 +924,41 @@ function Poll-WindowsNotifications {
         accessStatus = $script:NotifAccessStatus
         notifications = $items
     }
+}
+
+function Focus-OrLaunchApp([string]$appName, [string]$aumid) {
+    try {
+        # 1. Try to bring an already running window of the app to the foreground
+        if (-not [string]::IsNullOrWhiteSpace($appName)) {
+            $needle = $appName.ToLowerInvariant()
+            $procs = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 }
+            foreach ($p in $procs) {
+                $pn = ($p.ProcessName + "").ToLowerInvariant()
+                $wt = ($p.MainWindowTitle + "").ToLowerInvariant()
+                if ($pn -like "*$needle*" -or $wt -like "*$needle*" -or $needle -like "*$pn*") {
+                    if ([VisioNative.WinApi]::FocusWindowHandle([long]$p.MainWindowHandle)) {
+                        return @{ ok = $true; method = "focus" }
+                    }
+                }
+            }
+        }
+
+        # 2. Launch via Windows Shell AppsFolder using AppUserModelId (works for UWP/MSIX & registered desktop apps)
+        if (-not [string]::IsNullOrWhiteSpace($aumid)) {
+            Start-Process "explorer.exe" -ArgumentList "shell:AppsFolder\$aumid"
+            return @{ ok = $true; method = "aumid" }
+        }
+
+        # 3. Fallback: resolve Start Menu AppId by friendly name
+        if (-not [string]::IsNullOrWhiteSpace($appName)) {
+            $startApp = Get-StartApps | Where-Object { $_.Name -like "*$appName*" } | Select-Object -First 1
+            if ($null -ne $startApp -and $startApp.AppID) {
+                Start-Process "explorer.exe" -ArgumentList "shell:AppsFolder\$($startApp.AppID)"
+                return @{ ok = $true; method = "startapp" }
+            }
+        }
+    } catch { }
+    return @{ ok = $false }
 }
 
 # Signal ready
@@ -949,6 +1008,9 @@ while ($null -ne ($line = [Console]::In.ReadLine())) {
             }
             "toggle_bluetooth" {
                 $payload = Toggle-RadioKind "bluetooth"
+            }
+            "focus_app" {
+                $payload = Focus-OrLaunchApp $req.appName $req.appUserModelId
             }
             "ping" { $payload = @{ pong = $true } }
             default { $payload = @{ error = "unknown_cmd" } }

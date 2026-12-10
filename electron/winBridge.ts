@@ -21,6 +21,7 @@ export interface WindowsNotifPollResult {
   notifications: Array<{
     winId: number;
     appName: string;
+    appUserModelId?: string;
     title: string;
     body: string;
     timestamp: number;
@@ -186,6 +187,11 @@ export class WindowsBridge {
 
   public async toggleBluetooth(): Promise<boolean> {
     const res = await this.request<{ ok: boolean }>('toggle_bluetooth', {}, 3000);
+    return Boolean(res?.ok);
+  }
+
+  public async focusOrLaunchApp(appName: string, appUserModelId?: string): Promise<boolean> {
+    const res = await this.request<{ ok: boolean }>('focus_app', { appName, appUserModelId: appUserModelId || '' }, 4000);
     return Boolean(res?.ok);
   }
 }

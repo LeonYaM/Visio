@@ -96,12 +96,15 @@ export const NotchView: React.FC = () => {
     }
   }, []);
 
-  // Automatically end the piercing notification animation as soon as the Notch opens
+  // Automatically end the piercing notification animation and reset unread count as soon as the Notch panel opens
   useEffect(() => {
     if (notchState === 'panel') {
       stopNotificationPulse();
+      if (notifications.some((n) => !n.read)) {
+        void window.visioAPI.markAllNotificationsRead();
+      }
     }
-  }, [notchState, stopNotificationPulse]);
+  }, [notchState, notifications, stopNotificationPulse]);
 
   const loadWeather = useCallback(async (force = false) => {
     setWeatherLoading(true);
@@ -296,8 +299,12 @@ export const NotchView: React.FC = () => {
       setActiveTab('home');
       setNotchState('panel');
     } else if (notchState === 'expanded') {
-      if (banner?.kind === 'notification') setActiveTab('notifications');
-      else if (banner?.kind === 'clipboard') setActiveTab('clipboard');
+      if (banner?.kind === 'notification') {
+        if (banner.badge) {
+          void window.visioAPI.openNotificationApp(banner.badge, banner.appUserModelId);
+        }
+        setActiveTab('notifications');
+      } else if (banner?.kind === 'clipboard') setActiveTab('clipboard');
       else if (banner?.kind === 'system') setActiveTab('system');
       else if (banner?.kind === 'media') setActiveTab('media');
       else setActiveTab('home');
